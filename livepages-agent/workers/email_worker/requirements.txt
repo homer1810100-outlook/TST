@@ -1,0 +1,9 @@
+# LivePages email_worker — runtime dependencies.
+#
+# The worker uses only the Python standard library (smtplib, ssl,
+# email, html.parser, mimetypes, pathlib), so there are no third-party
+# runtime packages.
+#
+# Building requires PyInstaller (installed separately):
+#   pip install -r requirements.txt pyinstaller
+#   pyinstaller build.spec --clean

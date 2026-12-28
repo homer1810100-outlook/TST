@@ -1,0 +1,19 @@
+Return-Path: <anna@client.example>
+Received: from mail.client.example (mail.client.example [203.0.113.20])
+	by mx.example.com with ESMTPS id 4f2a
+	for <sender@example.com>; Tue, 01 Dec 2026 11:30:12 +0000
+From: Anna Petrova <anna@client.example>
+To: Sender Name <sender@example.com>
+Subject: Re: Offer for March
+Date: Tue, 01 Dec 2026 14:30:05 +0300
+Message-ID: <CAK=reply1@mail.client.example>
+In-Reply-To: <orig-1001@livepages.test>
+References: <older-thread@elsewhere.example> <orig-1001@livepages.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: 8bit
+
+Hello! Yes, the offer is interesting, please call me tomorrow.
+
+On Tue, 1 Dec 2026, Sender Name wrote:
+> Our offer for March is attached.

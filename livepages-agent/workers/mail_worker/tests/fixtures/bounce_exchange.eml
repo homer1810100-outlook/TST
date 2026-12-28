@@ -1,0 +1,48 @@
+From: Microsoft Outlook <MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@contoso.example>
+To: sender@example.com
+Subject: Undeliverable: Offer for March
+Date: Tue, 1 Dec 2026 10:06:11 +0000
+Message-ID: <bounce-exch-9@AM0PR01.contoso.example>
+Content-Language: en-US
+X-MS-Exchange-Message-Is-Ndr:
+Auto-Submitted: auto-generated
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=delivery-status;
+	boundary="_004_AM0PR01MB1234_"
+
+--_004_AM0PR01MB1234_
+Content-Type: multipart/alternative; boundary="_000_AM0PR01MB1234_"
+
+--_000_AM0PR01MB1234_
+Content-Type: text/plain; charset="us-ascii"
+
+Delivery has failed to these recipients or groups:
+
+lost@contoso.example
+The email address you entered couldn't be found. Please check the recipient's email address and try to resend the message.
+
+--_000_AM0PR01MB1234_--
+
+--_004_AM0PR01MB1234_
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns;AM0PR01.contoso.example
+
+Final-Recipient: rfc822;lost@contoso.example
+Action: failed
+Status: 5.1.10
+Diagnostic-Code: smtp;550 5.1.10 RESOLVER.ADR.RecipientNotFound; Recipient not found by SMTP address lookup
+
+--_004_AM0PR01MB1234_
+Content-Type: message/rfc822
+
+Message-ID: <orig-1002@livepages.test>
+From: Sender Name <sender@example.com>
+To: lost@contoso.example
+Subject: Offer for March
+Date: Tue, 1 Dec 2026 10:04:51 +0000
+Content-Type: text/plain; charset="us-ascii"
+
+Our offer for March is attached.
+
+--_004_AM0PR01MB1234_--

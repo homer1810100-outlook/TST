@@ -1,0 +1,56 @@
+Return-Path: <>
+From: MAILER-DAEMON@mx.example.org (Mail Delivery System)
+To: sender@example.com
+Subject: Undelivered Mail Returned to Sender
+Date: Tue,  1 Dec 2026 10:07:00 +0000 (UTC)
+Message-ID: <20261201100700.ABC123@mx.example.org>
+Auto-Submitted: auto-replied
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=delivery-status;
+	boundary="ABC123.1796000820/mx.example.org"
+
+This is a MIME-encapsulated message.
+
+--ABC123.1796000820/mx.example.org
+Content-Description: Notification
+Content-Type: text/plain; charset=us-ascii
+
+This is the mail system at host mx.example.org.
+
+I'm sorry to have to inform you that your message could not
+be delivered to one or more recipients.
+
+<ghost@example.net>: host mail.example.net[203.0.113.5] said: 550 5.1.1
+    <ghost@example.net>: Recipient address rejected: User unknown in virtual
+    mailbox table (in reply to RCPT TO command)
+
+--ABC123.1796000820/mx.example.org
+Content-Description: Delivery report
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns; mx.example.org
+X-Postfix-Queue-ID: ABC123
+X-Postfix-Sender: rfc822; sender@example.com
+Arrival-Date: Tue,  1 Dec 2026 10:04:52 +0000 (UTC)
+
+Final-Recipient: rfc822; ghost@example.net
+Original-Recipient: rfc822;ghost@example.net
+Action: failed
+Status: 5.1.1
+Remote-MTA: dns; mail.example.net
+Diagnostic-Code: smtp; 550 5.1.1 <ghost@example.net>: Recipient address rejected:
+    User unknown in virtual mailbox table
+
+--ABC123.1796000820/mx.example.org
+Content-Description: Undelivered Message Headers
+Content-Type: text/rfc822-headers; charset=us-ascii
+
+Return-Path: <sender@example.com>
+Received: by sender-host.example.com
+From: Sender Name <sender@example.com>
+To: ghost@example.net
+Subject: Offer for March
+Message-ID: <orig-1003@livepages.test>
+Date: Tue, 01 Dec 2026 10:04:52 +0000
+
+--ABC123.1796000820/mx.example.org--

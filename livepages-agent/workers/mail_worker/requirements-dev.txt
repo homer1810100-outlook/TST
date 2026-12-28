@@ -1,0 +1,3 @@
+-r requirements.txt
+# Real IMAP server for integration tests (dev only). On Windows it is started via tests/pymap_server.py.
+pymap>=0.36

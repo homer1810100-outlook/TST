@@ -1,0 +1,28 @@
+From: Mail Delivery System <MAILER-DAEMON@old.example.net>
+To: sender@example.com
+Subject: failure notice
+Date: Tue, 01 Dec 2026 10:08:00 +0000
+Message-ID: <legacy-bounce-1@old.example.net>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="LEGACYBOUNDARY"
+
+--LEGACYBOUNDARY
+Content-Type: text/plain; charset=us-ascii
+
+Hi. This is the qmail-send program at old.example.net.
+I'm afraid I wasn't able to deliver your message to the following addresses.
+
+<gone@example.net>:
+550 5.2.1 Mailbox disabled, not accepting messages
+
+--- Below this line is a copy of the message.
+--LEGACYBOUNDARY
+Content-Type: message/rfc822
+
+Message-ID: <orig-1004@livepages.test>
+From: sender@example.com
+To: gone@example.net
+Subject: Offer for March
+
+Our offer.
+--LEGACYBOUNDARY--

@@ -1,0 +1,13 @@
+# LivePages preview_worker — runtime dependencies (ARCHITECTURE §14).
+#
+# PDF → JPEG via PyMuPDF, DXF → SVG via ezdxf, PSD → JPEG via psd-tools,
+# shared raster handling via Pillow.
+#
+# Building requires PyInstaller (installed separately):
+#   pip install -r requirements.txt pyinstaller
+#   pyinstaller build.spec --clean
+
+PyMuPDF>=1.23,<2
+ezdxf>=1.1,<2
+psd-tools>=1.9,<2
+Pillow>=10,<11

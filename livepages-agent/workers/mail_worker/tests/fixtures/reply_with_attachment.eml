@@ -1,0 +1,40 @@
+From: Anna Petrova <anna@client.example>
+To: sender@example.com
+Cc: boss@client.example
+Subject: Re: Offer for March (signed)
+Date: Tue, 01 Dec 2026 16:00:00 +0000
+Message-ID: <reply-att-1@mail.client.example>
+In-Reply-To: <orig-1001@livepages.test>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="MIXED"
+
+--MIXED
+Content-Type: multipart/alternative; boundary="ALT"
+
+--ALT
+Content-Type: text/plain; charset="utf-8"
+
+Signed copy attached.
+--ALT
+Content-Type: multipart/related; boundary="REL"
+
+--REL
+Content-Type: text/html; charset="utf-8"
+
+<p>Signed copy attached.</p><img src="cid:sig@client"><img src="cid:big@client"><img src="cid:missing@client">
+--REL
+Content-Type: image/png; name="sig.png"
+Content-ID: <sig@client>
+Content-Disposition: inline; filename="sig.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+--REL--
+--ALT--
+--MIXED
+Content-Type: application/pdf; name="contract.pdf"
+Content-Disposition: attachment; filename="contract.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQK
+--MIXED--
