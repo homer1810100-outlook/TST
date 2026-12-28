@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>LivePages Agent — Dispatcher</title>
+<!--
+  Dispatcher window (ADR-09 §6 C). A separate native window (not a mode of the
+  Mail window) that works like The Bat!'s dispatcher: one flat table of the still
+  `pending` INBOX letters across every mailbox with the dispatcher enabled.
+
+  Model (The Bat!):
+    · One checkbox per action in each row — Read / Receive / Delete.
+    · Window-local hotkeys (Settings → Dispatcher shortcuts) toggle the flags of
+      the focused row; a single key applies the marks.
+    · Arrow keys move the row focus.
+    · Mailboxes are tabs, shown only while they have pending mail; the tab
+      carries the pending count.
+
+  There is no preview pane and no filter bar — the letters are not downloaded
+  yet, so there is nothing to show and nothing to filter on.
+
+  The agent serves this page and its assets from its own local HTTP server
+  (127.0.0.1), so it works fully offline. Theme (ADR-09 §8 DQ4): a `?theme=`
+  query parameter wins, otherwise the last choice (localStorage), otherwise dark.
+  PortfolioUI is not loaded here, so the `--pf-*` tokens are declared locally.
+-->
+<link rel="stylesheet" href="/dispatcher/asset/NexusMail.css">
+<style>
+  /* ── Local copy of the PortfolioUI design tokens (PortfolioUI.css) ───────── */
+  :root {
+    --pf-r: 4px;
+    --pf-bg: #1e1e1e; --pf-surface: #252526; --pf-surface-2: #2d2d2d;
+    --pf-border: #3a3a3a; --pf-text: #cccccc; --pf-text-dim: #6b6b6b;
+    --pf-accent: #2980b9; --pf-accent-h: #1a6fa0;
+    --pf-hover: rgba(255,255,255,.05); --pf-input-bg: #161616;
+  }
+  html[data-theme="light"] {
+    --pf-bg: #f3f3f3; --pf-surface: #ffffff; --pf-surface-2: #f0f0f0;
+    --pf-border: #e0e0e0; --pf-text: #333333; --pf-text-dim: #888888;
+    --pf-hover: rgba(0,0,0,.04); --pf-input-bg: #fafafa;
+  }
+
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--pf-bg); }
+
+  /* NexusMail.css makes #nm-app a 3-row grid for the full client; the dispatcher
+     is a single flex column, so the grid is overridden here (same specificity,
+     declared after the stylesheet link). */
+  #nm-app { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+
+  .disp-top {
+    flex: none; display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+  }
+  .disp-logo  { color: var(--acc); }
+  .disp-title { font-weight: 700; font-size: 12.5px; }
+  .disp-top .sp { flex: 1; }
+
+  /* The table fills the window edge to edge — no outer padding. */
+  .disp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .disp-foot {
+    flex: none; display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-top: 1px solid var(--border); background: var(--panel-2);
+  }
+  .disp-foot .sp { flex: 1; }
+</style>
+</head>
+<body>
+
+<div id="nm-app" data-theme="dark">
+
+  <div class="disp-top">
+    <span class="disp-logo" id="disp-logo"></span>
+    <span class="disp-title">Dispatcher</span>
+    <span class="sp"></span>
+    <button class="btn btn-ghost" id="btn-refresh" type="button"><span class="ic" id="ic-refresh"></span>Refresh</button>
+  </div>
+
+  <div class="disp-tabs" id="disp-tabs"></div>
+
+  <div class="disp-body">
+    <div class="disp-tablewrap"></div>
+  </div>
+
+  <div class="disp-progress hidden"></div>
+
+  <div class="disp-foot">
+    <button class="btn btn-acc" id="btn-apply" type="button" data-dact="apply">
+      <span class="ic" id="ic-apply"></span><span id="lbl-apply">Apply</span>
+    </button>
+    <button class="btn btn-ghost" type="button" data-dact="clear">
+      <span class="ic" id="ic-clear"></span>Clear marks
+    </button>
+    <span class="sp"></span>
+    <span class="disp-selinfo" id="disp-selinfo"></span>
+  </div>
+
+  <div id="toast-root" aria-live="polite"></div>
+</div>
+
+<!-- Theme must be applied before DispatcherWindow.js reads it. -->
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get('theme');
+    if (t !== 'light' && t !== 'dark') {
+      try { t = localStorage.getItem('nexusmail.theme'); } catch (e) {}
+    }
+    if (t !== 'light' && t !== 'dark') t = 'dark';
+    try { localStorage.setItem('nexusmail.theme', t); } catch (e) {}
+    document.documentElement.setAttribute('data-theme', t);
+    var app = document.getElementById('nm-app');
+    if (app) app.setAttribute('data-theme', t);
+  })();
+</script>
+
+<!-- Transport (AgentMail) is reused as-is; the dispatcher UI itself is
+     standalone (DispatcherWindow.js). MailFrame/purify are not needed: the
+     dispatcher never renders a message body. -->
+<script src="/dispatcher/asset/AgentMail.js"></script>
+<script src="/dispatcher/asset/DispatcherWindow.js"></script>
+
+</body>
+</html>

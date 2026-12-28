@@ -1,0 +1,80 @@
+[package]
+name    = "livepages-agent"
+version = "0.1.0"
+edition = "2021"
+
+# Tauri requires this profile for release builds
+[profile.release]
+panic   = "abort"
+codegen-units = 1
+opt-level = "s"
+lto     = true
+strip   = true
+
+[[bin]]
+name = "livepages-agent"
+path = "src/main.rs"
+
+[dependencies]
+# ── Tauri ────────────────────────────────────────────────────────────────────
+tauri           = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = { version = "2" }
+tauri-plugin-opener = { version = "2" }
+tauri-plugin-window-state = { version = "2" }
+# Global hotkey that opens/focuses the Dispatcher window (ADR-09 §6 C).
+tauri-plugin-global-shortcut = { version = "2" }
+
+# ── Async runtime ─────────────────────────────────────────────────────────────
+tokio           = { version = "1", features = ["full"] }
+# Streaming file bytes from local disk (GET /fs/download) without buffering.
+tokio-util      = { version = "0.7", features = ["io"] }
+
+# ── HTTP server (127.0.0.1:8090) ─────────────────────────────────────────────
+axum            = { version = "0.7", features = ["ws", "multipart"] }
+tower           = { version = "0.4" }
+tower-http      = { version = "0.5", features = ["cors", "fs"] }
+reqwest         = "0.12"
+
+# ── WebSocket client → livepages server ──────────────────────────────────────
+tokio-tungstenite = { version = "0.21", features = ["native-tls"] }
+tungstenite       = { version = "0.21" }
+futures-util      = "0.3"
+
+# ── Serialization ─────────────────────────────────────────────────────────────
+serde       = { version = "1", features = ["derive"] }
+serde_json  = "1"
+
+# ── SQLite (attachment_cache + outbox) ───────────────────────────────────────
+sqlx        = { version = "0.7", features = ["runtime-tokio-native-tls", "sqlite", "macros"] }
+
+# ── OS keychain for mailbox passwords (ADR-08 §5.2, §11) ─────────────────────
+# Native backends per platform: Windows Credential Manager, macOS Keychain,
+# libsecret. No backend on this machine would silently fall back to a mock,
+# so every native feature is requested and keyring picks the right one by target.
+keyring     = { version = "3", features = ["apple-native", "windows-native", "linux-native-sync-persistent"] }
+
+# ── Utilities ─────────────────────────────────────────────────────────────────
+uuid        = { version = "1", features = ["v4"] }
+hmac        = "0.12"
+sha2        = "0.10"
+# Base64 for small thumbnail bytes in the WS `file_operation` reply (ARCHITECTURE §6).
+base64      = "0.22"
+anyhow      = "1"
+thiserror   = "1"
+tracing     = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+chrono      = { version = "0.4", features = ["serde"] }
+dirs        = "5"
+once_cell   = "1"
+
+# ── Image previews (jpg/png/webp) directly in Rust ────────────────────────
+image       = { version = "0.24", features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+
+# ── Incoming-mail notification sound (Settings → General) ─────────────────
+# The agent plays the sound itself (mp3/wav), so it is heard for every mailbox
+# regardless of which windows are open and with no browser autoplay restrictions.
+rodio       = "0.19"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

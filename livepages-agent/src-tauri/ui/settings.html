@@ -1,0 +1,1525 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>LivePages Agent — Settings</title>
+<style>
+  :root { color-scheme: dark; --r: 3px; --bg: #0f172a; --surface: #1e293b; --border: #334155;
+          --text: #e2e8f0; --dim: #94a3b8; --accent: #2563eb; --accent-h: #1d4ed8; }
+  /* Light theme (§9 T3) — same variable set, mirrors the app's light palette. */
+  html[data-theme="light"] { color-scheme: light; --bg: #f3f3f3; --surface: #ffffff; --border: #e0e0e0;
+          --text: #333333; --dim: #888888; --accent: #2980b9; --accent-h: #1a6fa0; }
+  * { box-sizing: border-box; }
+  /* Thin, theme-coloured scrollbars everywhere in the window. */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+  body {
+    margin: 0; height: 100vh; display: flex; flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 12px;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 14px; margin: 0; font-weight: 600; }
+  header .ws { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+  .dot.on { background: #22c55e; }
+  .dot.off { background: #ef4444; }
+
+  .layout { flex: 1; display: flex; min-height: 0; }
+  nav { width: 160px; padding: 10px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+  nav button {
+    text-align: left; padding: 7px 10px; border: 0; border-radius: var(--r); cursor: pointer;
+    background: transparent; color: var(--dim); font: inherit; font-size: 12px;
+  }
+  nav button:hover { background: var(--surface); color: var(--text); }
+  nav button.active { background: var(--accent); color: #fff; font-weight: 600; }
+
+  main { flex: 1; padding: 14px 16px; overflow: auto; }
+  .section { display: none; }
+  .section.active { display: block; }
+  h2 { font-size: 11px; margin: 0 0 10px; color: var(--dim); font-weight: 600;
+       text-transform: uppercase; letter-spacing: .04em; }
+
+  .row { display: flex; justify-content: space-between; align-items: center;
+         padding: 6px 9px; background: var(--surface); border-radius: var(--r); margin-bottom: 4px; }
+  .row span { color: var(--dim); }
+  .row b { font-weight: 600; }
+
+  .field { display: flex; align-items: center; justify-content: space-between;
+           padding: 8px 9px; background: var(--surface); border-radius: var(--r); margin-bottom: 6px; gap: 12px; }
+  .field label { color: var(--text); }
+  .field .hint { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; }
+  select, input[type=checkbox], input[type=text], input[type=password], input[type=email], input[type=number] { font: inherit; }
+  select, input[type=text], input[type=password], input[type=email], input[type=number] {
+           background: var(--bg); color: var(--text); border: 1px solid var(--border);
+           border-radius: var(--r); padding: 5px 7px; min-width: 180px; outline: none; }
+  select:focus, input[type=text]:focus, input[type=password]:focus,
+  input[type=email]:focus, input[type=number]:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); outline: none; }
+  input[type=text] { min-width: 220px; font-family: ui-monospace, Consolas, monospace; }
+  /* Inside a .field the control takes all the space the label leaves, so long
+     mailbox names / addresses are not clipped (the label yields first). */
+  .field > label { flex: 0 1 auto; min-width: 0; }
+  .field > input, .field > select, .field > textarea, .field > .pair { flex: 1 1 auto; min-width: 0; }
+  input.hotkey { cursor: pointer; text-align: center; caret-color: transparent; }
+  input.hotkey:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(37,99,235,.35); }
+  input.hotkey.bad { border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239,68,68,.35); }
+
+  .actions { display: flex; gap: 8px; margin-top: 12px; }
+  button.primary {
+    padding: 6px 14px; border: 0; border-radius: var(--r); cursor: pointer;
+    background: var(--accent); color: #fff; font: inherit; font-weight: 600;
+  }
+  button.primary:hover { background: var(--accent-h); }
+  button.primary:active { transform: translateY(1px); }
+  .workers { display: flex; flex-direction: column; gap: 4px; }
+  .worker { display: flex; justify-content: space-between; padding: 6px 9px;
+            background: var(--surface); border-radius: var(--r); }
+  .worker .state { color: #f59e0b; }
+  .note { color: var(--dim); line-height: 1.5; }
+  #msg { margin-top: 8px; min-height: 16px; font-size: 11px; color: var(--dim); }
+  .muted { color: #64748b; }
+
+  /* ── Mailboxes (ADR-09 §6 D) ─────────────────────────────────────────────── */
+  .hidden { display: none !important; }
+  .chk { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+  .pair { display: inline-flex; align-items: center; gap: 6px; }
+  .pair input[type=number] { min-width: 80px; width: 84px; }
+  .pair input[type=text] { min-width: 0; flex: 1 1 auto; }
+  textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border);
+             border-radius: var(--r); padding: 4px 6px; font: inherit; min-width: 260px; resize: vertical; }
+  button.ghost { padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--r);
+                 cursor: pointer; background: transparent; color: var(--text); font: inherit; }
+  button.ghost:hover { background: var(--bg); }
+  .sp { flex: 1; }
+  .card { background: var(--surface); border-radius: var(--r); padding: 8px 9px; margin-bottom: 6px; }
+  .card-head { display: flex; align-items: flex-start; gap: 10px; }
+  .card-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .card-t1 { font-weight: 600; }
+  .card-t2 { color: var(--dim); }
+  .card-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .card-acts { display: flex; gap: 6px; }
+  .badge { font-size: 10px; text-transform: uppercase; letter-spacing: .03em; padding: 1px 6px;
+           border: 1px solid var(--border); border-radius: 999px; color: var(--dim); }
+  .badge.ok { color: #22c55e; border-color: #22c55e; }
+  .badge.sync { color: #f59e0b; border-color: #f59e0b; }
+  .badge.err { color: #ef4444; border-color: #ef4444; }
+  /* First-sync download progress (event sync_progress, phase "backfill"). */
+  .mb-prog { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+  .mb-prog-track { flex: 1; height: 6px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+  .mb-prog-fill { height: 100%; background: var(--accent); transition: width .2s ease; }
+  .mb-prog-tx { font-size: 10px; color: var(--dim); white-space: nowrap; }
+  .iconbtn { border: 0; background: transparent; color: var(--dim); cursor: pointer; padding: 3px 6px;
+             border-radius: var(--r); font: inherit; }
+  .iconbtn:hover { background: var(--bg); color: var(--text); }
+  .confirm { background: var(--bg); border: 1px solid #ef4444; border-radius: var(--r);
+             padding: 8px 9px; margin: 0 0 6px; line-height: 1.5; }
+  .confirm .chk { display: flex; margin-top: 6px; }
+  .form-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+
+  /* ── Folder picker (§9 T5) — Explorer-like two-column browser ───────────── */
+  .picker { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: flex;
+            align-items: center; justify-content: center; z-index: 50; }
+  /* Fixed size — the dialog never jumps with its content. */
+  .picker-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
+                width: 680px; height: 480px; max-width: 94vw; max-height: 90vh;
+                display: flex; flex-direction: column; padding: 12px; gap: 8px; }
+  .picker-head { display: flex; align-items: center; justify-content: space-between; }
+  .picker-body { flex: 1; display: flex; gap: 8px; min-height: 0; }
+  /* Left column: drives + folder tree (like the Explorer navigation pane). */
+  .picker-tree { flex: 0 0 240px; width: 240px; overflow: auto; border: 1px solid var(--border);
+                 border-radius: var(--r); background: var(--bg); padding: 4px 0; }
+  /* Right column: contents of the selected folder. */
+  .picker-list { flex: 1; overflow: auto; border: 1px solid var(--border); border-radius: var(--r);
+                 background: var(--bg); }
+  .picker-path { color: var(--dim); font-family: ui-monospace, Consolas, monospace;
+                 font-size: 11px; overflow-wrap: anywhere; }
+  .picker-item { display: flex; align-items: center; gap: 8px; padding: 6px 9px; cursor: pointer;
+                 border-radius: var(--r); }
+  .picker-item:hover { background: var(--surface); }
+  .picker-item .ico { color: var(--accent); }
+  .picker-item.sel { background: var(--accent); color: #fff; }
+  .picker-item.sel .ico { color: #fff; }
+  input:disabled, .pair button:disabled { opacity: .5; cursor: not-allowed; }
+  .ptree-row { display: flex; align-items: center; gap: 4px; padding: 3px 6px; cursor: pointer;
+               white-space: nowrap; }
+  .ptree-row:hover { background: var(--surface); }
+  .ptree-row.sel { background: var(--accent); color: #fff; }
+  .ptree-tw { flex: 0 0 12px; width: 12px; text-align: center; color: var(--dim); }
+  .ptree-row.sel .ptree-tw { color: #fff; }
+  .ptree-nm { overflow: hidden; text-overflow: ellipsis; }
+  .ptree-load { color: var(--dim); font-size: 11px; padding: 2px 6px; }
+</style>
+<script>
+  // Apply the application theme before first paint to avoid a flash (§9 T3).
+  // The tray opens this window with ?theme=; anything else falls back to dark.
+  (function () {
+    var t = new URLSearchParams(location.search).get('theme');
+    if (t !== 'light' && t !== 'dark') t = 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<!-- Mail transport to the agent's own local server (port + token from location),
+     the same module the Mailbox window uses. Needed by the inline Mailboxes section. -->
+<script src="/mailbox/asset/AgentMail.js"></script>
+</head>
+<body>
+  <header>
+    <h1>LivePages Agent</h1>
+    <span class="ws"><i id="ws-dot" class="dot"></i><span id="ws">—</span></span>
+  </header>
+
+  <div class="layout">
+    <nav>
+      <button data-section="general" class="active">General</button>
+      <button data-section="mailboxes">Mailboxes</button>
+      <button data-section="storage">Storage</button>
+      <button data-section="service">Service</button>
+    </nav>
+
+    <main>
+      <!-- ── General ─────────────────────────────────────────────────────── -->
+      <section id="sec-general" class="section active">
+        <h2>General</h2>
+
+        <div class="field">
+          <label for="f-dblclick">Tray icon double-click
+            <span class="hint">What opens when the tray icon is double-clicked</span>
+          </label>
+          <select id="f-dblclick">
+            <option value="open">Open LivePages</option>
+            <option value="mailbox">Open Mailbox</option>
+            <option value="videoflow">Open VideoFlow</option>
+            <option value="settings">Open Settings</option>
+            <option value="logs">Open Logs</option>
+            <option value="none">Do nothing</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="f-notifications">Notifications
+            <span class="hint">Show agent notifications (new mail, send results) in the agent's own window</span>
+          </label>
+          <input type="checkbox" id="f-notifications">
+        </div>
+
+        <div class="field">
+          <label for="f-sound">Sound on new mail
+            <span class="hint">Play a sound when new mail arrives — for every mailbox</span>
+          </label>
+          <input type="checkbox" id="f-sound">
+        </div>
+
+        <div class="field">
+          <label for="f-sound-file">Sound file
+            <span class="hint">MP3 or WAV. Empty uses the built-in sound.</span>
+          </label>
+          <span class="pair">
+            <input type="text" id="f-sound-file" placeholder="Built-in sound" readonly>
+            <button class="ghost" id="f-sound-browse">Browse…</button>
+            <button class="ghost" id="f-sound-test" title="Play a preview">Test</button>
+          </span>
+        </div>
+
+        <div class="field">
+          <label for="f-minimize">Close to tray
+            <span class="hint">Closing the main window keeps the agent running in the tray</span>
+          </label>
+          <input type="checkbox" id="f-minimize">
+        </div>
+
+        <div class="field">
+          <label for="f-theme">Application theme
+            <span class="hint">Theme of the Mailbox and Dispatcher windows (§9 T3)</span>
+          </label>
+          <select id="f-theme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
+
+        <h2 style="margin-top:16px">Dispatcher</h2>
+
+        <div class="field">
+          <label for="f-disp-auto">Open dispatcher automatically
+            <span class="hint">Show the Dispatcher window when new mail is waiting (all mailboxes)</span>
+          </label>
+          <input type="checkbox" id="f-disp-auto">
+        </div>
+
+        <div class="field">
+          <label for="f-disp-hotkey">Global hotkey
+            <span class="hint">Opens/focuses the Dispatcher window, e.g. Ctrl+Shift+D. Empty disables it.</span>
+          </label>
+          <input type="text" id="f-disp-hotkey" class="hotkey" placeholder="Click to record" readonly spellcheck="false" autocomplete="off">
+        </div>
+
+        <h2 style="margin-top:16px">Dispatcher shortcuts</h2>
+        <p class="note" style="margin:0 0 8px">Mark the focused message with these keys; Apply runs the marked actions. Click a field and press a key (Esc clears). A bare key is allowed here — these act inside the Dispatcher window.</p>
+
+        <div class="field">
+          <label for="k-read">Mark as read
+            <span class="hint">Flag the message read on the server</span>
+          </label>
+          <input type="text" id="k-read" class="hotkey" placeholder="Click to record" readonly spellcheck="false" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="k-receive">Receive
+            <span class="hint">Download the message and its attachments</span>
+          </label>
+          <input type="text" id="k-receive" class="hotkey" placeholder="Click to record" readonly spellcheck="false" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="k-delete">Delete
+            <span class="hint">Remove the message on the server</span>
+          </label>
+          <input type="text" id="k-delete" class="hotkey" placeholder="Click to record" readonly spellcheck="false" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="k-apply">Apply marked
+            <span class="hint">Run the marked actions, e.g. F2 or Enter</span>
+          </label>
+          <input type="text" id="k-apply" class="hotkey" placeholder="Click to record" readonly spellcheck="false" autocomplete="off">
+        </div>
+
+        <h2 style="margin-top:16px">Global toggles (§9 T1)</h2>
+        <p class="note" style="margin:0 0 8px">Toggle a flag for all pending messages in the current mailbox (visible and hidden).</p>
+
+        <div class="field">
+          <label for="k-read_all">Toggle all as read
+          </label>
+          <input type="text" id="k-read_all" class="hotkey" placeholder="Click to record" readonly spellcheck="false" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="k-receive_all">Toggle all for receive
+          </label>
+          <input type="text" id="k-receive_all" class="hotkey" placeholder="Click to record" readonly spellcheck="false" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="k-delete_all">Toggle all for delete
+          </label>
+          <input type="text" id="k-delete_all" class="hotkey" placeholder="Click to record" readonly spellcheck="false" autocomplete="off">
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="btn-save">Save</button>
+        </div>
+        <div id="msg"></div>
+      </section>
+
+      <!-- ── Mailboxes ───────────────────────────────────────────────────── -->
+      <section id="sec-mailboxes" class="section">
+        <h2>Mailboxes</h2>
+
+        <div id="mb-list">
+          <div id="mb-cards"></div>
+          <div class="actions">
+            <button class="primary" id="mb-add">Add mailbox</button>
+          </div>
+          <div id="mb-list-msg" class="note"></div>
+        </div>
+
+        <div id="mb-form" class="hidden"></div>
+      </section>
+
+      <!-- ── Storage ─────────────────────────────────────────────────────── -->
+      <!-- Root folder of the whole agent (mail database, attachments, thumbnails);
+           other workers will store their files here too. Change applies after a
+           restart, and the existing data can be copied over (§9 T5). -->
+      <section id="sec-storage" class="section">
+        <h2>Data folder</h2>
+        <p class="note" style="margin:0 0 6px">Current folder: <span id="st-data-dir">—</span></p>
+        <div class="field">
+          <label for="st-data-override">Folder
+            <span class="hint">Absolute folder for the agent's data. Leave empty to use the default.</span>
+          </label>
+          <span class="pair">
+            <input type="text" id="st-data-override" placeholder="Default" readonly>
+            <button class="ghost" id="st-browse">Browse…</button>
+            <button class="ghost" id="st-clear" title="Use the default folder">Clear</button>
+          </span>
+        </div>
+        <div class="actions">
+          <button class="primary" id="st-save">Save folder</button>
+          <button class="primary hidden" id="st-restart-app">Restart app</button>
+        </div>
+        <div id="st-msg" class="note"></div>
+      </section>
+
+      <!-- ── Service ─────────────────────────────────────────────────────── -->
+      <section id="sec-service" class="section">
+        <h2>Service</h2>
+
+        <div class="row"><span>Version</span><b id="version">—</b></div>
+        <div class="row"><span>Agent ID</span><b id="agent_id">—</b></div>
+        <div class="row"><span>Machine UUID</span><b id="machine_uuid">—</b></div>
+        <div class="row"><span>HTTP port</span><b id="http_port">—</b></div>
+        <div class="row"><span>Server</span><b id="server_url">—</b></div>
+
+        <h2 style="margin-top:16px">Workers</h2>
+        <div id="workers" class="workers"><div class="muted">—</div></div>
+
+        <div class="actions">
+          <button class="primary" id="btn-ws">Restart WS</button>
+          <button class="primary" id="btn-workers">Restart workers</button>
+        </div>
+        <div id="svc-msg"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Folder / file picker overlay (§9 T5) — Explorer-like tree, filled via /fs/*. -->
+  <div id="fspicker" class="picker hidden">
+    <div class="picker-box">
+      <div class="picker-head"><b id="fsp-title">Choose folder</b>
+        <button class="iconbtn" id="fsp-close">Close</button></div>
+      <div class="picker-body">
+        <div class="picker-tree" id="fsp-tree"></div>
+        <div class="picker-list" id="fsp-list"></div>
+      </div>
+      <div class="picker-path" id="fsp-path">—</div>
+      <div class="actions">
+        <button class="primary" id="fsp-select">Select this folder</button>
+        <button class="ghost" id="fsp-refresh">Refresh</button>
+        <span class="sp"></span>
+        <button class="ghost" id="fsp-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Storage change confirmation (§9 T5): shown when the data folder changes.
+       Asks whether to copy the existing data, and states the restart requirement. -->
+  <div id="stdlg" class="picker hidden">
+    <div class="picker-box" style="width:480px;height:auto">
+      <div class="picker-head"><b>Change data folder</b></div>
+      <div id="stdlg-body" class="note" style="line-height:1.6"></div>
+      <div class="actions">
+        <button class="primary" id="stdlg-copy">Copy &amp; save</button>
+        <button class="ghost" id="stdlg-nocopy">Save without copying</button>
+        <button class="ghost" id="stdlg-cancel">Cancel</button>
+      </div>
+      <div id="stdlg-msg" class="note"></div>
+    </div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  async function getJson(url) {
+    const r = await fetch(url, { cache: 'no-store' });
+    return r.json();
+  }
+
+  // ── Section navigation ─────────────────────────────────────────────────────
+  document.querySelectorAll('nav button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('nav button').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.section').forEach((s) => s.classList.remove('active'));
+      btn.classList.add('active');
+      $('sec-' + btn.dataset.section).classList.add('active');
+    });
+  });
+
+  // ── General ────────────────────────────────────────────────────────────────
+  // Action hotkeys of the Dispatcher window, in the order they appear in the UI.
+  const DISPATCHER_ACTIONS = ['read', 'receive', 'delete', 'apply', 'read_all', 'receive_all', 'delete_all'];
+
+  // True once the user edits any General field: the 5s status refresh must not
+  // overwrite unsaved changes with the saved values (same guard as `stDirty`).
+  let genDirty = false;
+
+  function fillGeneral(g) {
+    $('f-dblclick').value = g.tray_double_click || 'open';
+    $('f-notifications').checked = !!g.notifications;
+    $('f-sound').checked = !!g.notification_sound;
+    $('f-sound-file').value = g.notification_sound_file || '';
+    updateSoundEnabled();
+    $('f-minimize').checked = !!g.minimize_to_tray;
+    $('f-theme').value = g.theme || 'dark';
+    $('f-disp-auto').checked = !!g.dispatcher_auto_open;
+    $('f-disp-hotkey').value = g.dispatcher_hotkey || '';
+    const keys = g.dispatcher_keys || {};
+    DISPATCHER_ACTIONS.forEach((a) => { $('k-' + a).value = keys[a] || ''; });
+  }
+
+  // The sound file can only be chosen once the sound is enabled; Test stays
+  // available so the default sound can be previewed before turning it on.
+  function updateSoundEnabled() {
+    const on = $('f-sound').checked;
+    $('f-sound-file').disabled = !on;
+    $('f-sound-browse').disabled = !on;
+  }
+
+  async function loadSettings() {
+    try {
+      const d = await getJson('/settings/get');
+      // Never clobber General while it has unsaved edits (the 5s refresh would
+      // otherwise revert them — e.g. the sound flag unticking itself).
+      if (d.general && !genDirty) fillGeneral(d.general);
+      if (d.service) fillService(d.service);
+      // Keep the Mailboxes list fresh, but never while a form or a delete confirmation is open.
+      if (!mbEditing && !mbConfirmDel) mbLoadAccounts();
+    } catch (e) {
+      $('ws').textContent = 'no connection to agent';
+      $('ws-dot').className = 'dot off';
+    }
+  }
+
+  function fillService(s) {
+    $('version').textContent = s.version || '—';
+    $('agent_id').textContent = s.agent_id || '—';
+    $('machine_uuid').textContent = s.machine_uuid || '—';
+    $('http_port').textContent = s.http_port != null ? s.http_port : '—';
+    $('server_url').textContent = s.server_url || '—';
+    // Storage section (§9 T5): the actual folder and the custom override.
+    // While the folder has unsaved changes (picked but not saved yet) the 5s
+    // status refresh must not overwrite them with the saved value.
+    stCurrentDir = s.data_dir || '';
+    stSavedOverride = s.data_dir_override || '';
+    $('st-data-dir').textContent = s.data_dir || '—';
+    if (!stDirty) {
+      $('st-data-override').value = stSavedOverride;
+    }
+    const online = !!s.ws_online;
+    $('ws').textContent = online ? 'online' : 'offline';
+    $('ws-dot').className = 'dot ' + (online ? 'on' : 'off');
+  }
+
+  async function saveGeneral() {
+    const dispatcher_keys = {};
+    DISPATCHER_ACTIONS.forEach((a) => { dispatcher_keys[a] = $('k-' + a).value.trim(); });
+    const body = {
+      general: {
+        tray_double_click: $('f-dblclick').value,
+        notifications: $('f-notifications').checked,
+        notification_sound: $('f-sound').checked,
+        notification_sound_file: $('f-sound-file').value.trim(),
+        minimize_to_tray: $('f-minimize').checked,
+        theme: $('f-theme').value,
+        dispatcher_auto_open: $('f-disp-auto').checked,
+        dispatcher_hotkey: $('f-disp-hotkey').value.trim(),
+        dispatcher_keys,
+      },
+    };
+    try {
+      const r = await fetch('/settings/set', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const d = await r.json();
+      if (d && d.ok) genDirty = false;
+      $('msg').textContent = (d && d.ok) ? 'Settings saved' : ('Error: ' + ((d && d.error) || 'unknown'));
+    } catch (e) {
+      $('msg').textContent = 'Connection error';
+    }
+  }
+
+  $('btn-save').addEventListener('click', saveGeneral);
+
+  // Any user edit inside the General section marks it dirty, so that loadSettings
+  // (every 5s) stops refreshing it until the changes are saved.
+  $('sec-general').addEventListener('change', () => { genDirty = true; });
+  $('sec-general').addEventListener('input', () => { genDirty = true; });
+
+  // Re-theme this window as soon as a different theme is picked (§9 T3).
+  $('f-theme').addEventListener('change', () => {
+    document.documentElement.setAttribute(
+      'data-theme', $('f-theme').value === 'light' ? 'light' : 'dark');
+  });
+
+  // Sound on new mail: reveal/enable the file picker with the toggle, preview
+  // via "Test" (plays the not-yet-saved choice, or the built-in sound).
+  $('f-sound').addEventListener('change', updateSoundEnabled);
+  $('f-sound-test').addEventListener('click', async () => {
+    const file = $('f-sound-file').value.trim();
+    try {
+      await fetch('/notify/sound/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file }),
+      });
+    } catch (e) { /* the agent may be offline — nothing to report */ }
+  });
+
+  // ── Hotkey recorder ────────────────────────────────────────────────────────
+  // Records a key combination into a readonly field. Two flavours:
+  //  - global hotkey (the Dispatcher window opener): a modifier is required,
+  //    because a bare key would be swallowed system-wide (tauri-plugin-global-shortcut).
+  //  - Dispatcher action keys: a bare key is allowed — they act on the focused row
+  //    inside the Dispatcher window only.
+  // An empty value clears/disables the hotkey.
+  (function initHotkeyRecorder() {
+    const MODS = { Control: 1, Shift: 1, Alt: 1, Meta: 1 };
+    const NAMED = {
+      Space: 'Space', Enter: 'Enter', Tab: 'Tab', Escape: 'Escape',
+      ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+      Minus: '-', Equal: '=', Comma: ',', Period: '.', Slash: '/', Backslash: '\\',
+      Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backquote: '`',
+    };
+
+    // Maps a KeyboardEvent to a parser-accepted key token (null = bare modifier).
+    function keyToken(e) {
+      if (MODS[e.key]) return null;
+      if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
+      if (/^Digit[0-9]$/.test(e.code)) return e.code.slice(5);
+      if (/^Numpad[0-9]$/.test(e.code)) return 'Numpad' + e.code.slice(6);
+      if (/^F([1-9]|1[0-9]|2[0-4])$/.test(e.code)) return e.code;
+      return NAMED[e.code] || null;
+    }
+
+    function modPrefix(e) {
+      const out = [];
+      if (e.ctrlKey) out.push('Ctrl');
+      if (e.altKey) out.push('Alt');
+      if (e.shiftKey) out.push('Shift');
+      if (e.metaKey) out.push('Super');
+      return out;
+    }
+
+    // Wires a single readonly field into a key recorder.
+    function record(input, requireMod) {
+      let recording = false;
+
+      input.addEventListener('focus', () => {
+        recording = true;
+        input.value = '';
+        input.classList.remove('bad');
+        input.placeholder = 'Press keys…';
+      });
+
+      input.addEventListener('blur', () => {
+        recording = false;
+        input.classList.remove('bad');
+        input.placeholder = 'Click to record';
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (!recording) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (e.key === 'Escape' || e.key === 'Backspace') {
+          input.value = '';
+          input.blur();
+          return;
+        }
+
+        const token = keyToken(e);
+        if (!token) return;                       // only modifiers held — keep waiting
+
+        const prefix = modPrefix(e);
+        if (requireMod && !prefix.length) {       // a modifier is required for a global hotkey
+          input.value = '';
+          input.classList.add('bad');
+          input.placeholder = 'Add Ctrl / Alt / Shift';
+          return;
+        }
+
+        input.value = prefix.concat(token).join('+');
+        input.classList.remove('bad');
+        input.blur();
+      });
+    }
+
+    record($('f-disp-hotkey'), true);
+    DISPATCHER_ACTIONS.forEach((a) => record($('k-' + a), false));
+  })();
+
+  // ── Mailboxes (ADR-09 §6 D) ────────────────────────────────────────────────
+  // Inline port of MailAccounts.js onto the Settings window's own styles. Uses
+  // the same worker/Rust contract: get_accounts, save_account, test_connection,
+  // delete_account, mail_account_move, account_set_policy, mailbox_reimport.
+  const MB_COLORS = ['#6c8cff', '#34d399', '#fbbf24', '#f87171', '#c084fc', '#22d3ee', '#fb923c', '#f472b6'];
+  const MB_COLOR_NAMES = ['Blue', 'Green', 'Amber', 'Red', 'Purple', 'Cyan', 'Orange', 'Pink'];
+  const MB_ENC = [['ssl', 'SSL/TLS'], ['tls', 'STARTTLS'], ['none', 'None']];
+  const MB_ROLES = [['', 'Not assigned'], ['inbox', 'Inbox'], ['sent', 'Sent'], ['drafts', 'Drafts'],
+                    ['trash', 'Trash'], ['junk', 'Junk'], ['archive', 'Archive']];
+
+  let mbAccounts = [];
+  let mbEditing = null;     // account being edited, or null when creating
+  let mbFolders = [];       // [{id, name}] folders without an auto-detected role
+  let mbFolderRoles = {};   // {folder_id: role}
+  let mbConfirmDel = null;  // {id, keepReplies} pending local delete
+  let mbReset = null;       // pending save after the "local mail removed" warning
+  let mbBusy = false;
+  let mbProgress = {};      // {account_id: {done, total}} live first-sync progress
+
+  // ── Storage section (§9 T5) ───────────────────────────────────────────────
+  let stDirty = false;          // a folder was picked/cleared but not saved yet
+  let stCurrentDir = '';        // effective data folder (from /settings/get)
+  let stSavedOverride = '';     // saved data_dir_override (empty = default)
+  let stPendingDir = null;      // folder awaiting the copy/no-copy confirmation
+
+  const mbInt = v => parseInt(v, 10) || 0;
+  const mbIsEdit = () => !!mbEditing;
+  const mbVal = id => { const el = $(id); return el ? el.value.trim() : ''; };
+  const mbChk = id => { const el = $(id); return !!(el && el.checked); };
+
+  function mbEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function mbPost(body) {
+    if (!window.AgentMail) return Promise.resolve({ data: { success: false, error: 'Transport unavailable' } });
+    return AgentMail.post(body);
+  }
+  const mbOk = r => !!(r && r.data && r.data.success);
+  const mbErr = r => (r && r.data && (r.data.error || r.data.code)) || 'Request failed';
+
+  function mbStateClass(s) {
+    if (s === 'ok') return 'ok';
+    if (s === 'syncing') return 'sync';
+    if (s === 'auth_error' || s === 'tls_error') return 'err';
+    return '';
+  }
+  // The mail domain behind the protocol spelling of the host (ADR-08 §4, mirrors the worker):
+  // imap.gmail.com and pop.gmail.com are the same mailbox, so a protocol switch is not a mailbox change.
+  function mbHostDomain(host) {
+    return String(host || '').trim().toLowerCase().replace(/^(?:imap|pop)\./, '');
+  }
+  const mbCanChangeInitial = () => !mbIsEdit() || mbEditing.state === 'disabled';
+
+  /* ── list view ── */
+  function mbCardHTML(acc) {
+    const st = acc.state || 'disabled';
+    const pending = mbInt(acc.pending);
+    const badges = '<span class="badge">' + mbEsc((acc.protocol || 'imap').toUpperCase()) + '</span>'
+      + '<span class="badge ' + mbStateClass(st) + '">' + mbEsc(String(st).replace('_', ' ')) + '</span>'
+      + (acc.dispatcher ? '<span class="badge">Dispatcher</span>' : '')
+      + (pending > 0 ? '<span class="badge">' + pending + ' pending</span>' : '');
+    const pr = mbProgress[mbInt(acc.id)];
+    const prog = pr
+      ? '<div class="mb-prog"><div class="mb-prog-track"><div class="mb-prog-fill" style="width:'
+        + Math.round((pr.done / pr.total) * 100) + '%"></div></div>'
+        + '<span class="mb-prog-tx">Syncing ' + pr.done + ' / ' + pr.total + '</span></div>'
+      : '';
+    const del = (mbConfirmDel && mbInt(mbConfirmDel.id) === mbInt(acc.id))
+      ? '<div class="confirm">'
+        + '<span>Delete «' + mbEsc(acc.display_name || acc.email) + '»? '
+        +   'All emails and folders of this mailbox will be removed from this computer.</span>'
+        + '<label class="chk"><input type="checkbox" id="mb-del-keep"' + (mbConfirmDel.keepReplies ? ' checked' : '')
+        +   '>Keep replies stored on the server</label>'
+        + '<div class="actions" style="margin-top:6px">'
+        +   '<button class="primary" data-mbact="del-ok" data-id="' + acc.id + '">Delete</button>'
+        +   '<button class="ghost" data-mbact="del-cancel">Cancel</button>'
+        + '</div></div>'
+      : '';
+    return '<div class="card"><div class="card-head">'
+      + '<div class="card-main">'
+      +   '<div class="card-t1">' + mbEsc(acc.display_name || acc.email) + '</div>'
+      +   '<div class="card-t2">' + mbEsc(acc.email) + '</div>'
+      +   '<div class="card-badges">' + badges + '</div>'
+      + '</div>'
+      + '<span class="sp"></span>'
+      + '<div class="card-acts">'
+      +   '<button class="iconbtn" data-mbact="edit" data-id="' + acc.id + '">Edit</button>'
+      +   '<button class="iconbtn" data-mbact="del" data-id="' + acc.id + '">Delete</button>'
+      + '</div></div>' + prog + '</div>' + del;
+  }
+
+  function mbRenderList() {
+    const box = $('mb-cards');
+    if (!box || $('mb-list').classList.contains('hidden')) return;
+    box.innerHTML = mbAccounts.length
+      ? mbAccounts.map(mbCardHTML).join('')
+      : '<p class="note">No mailboxes connected. Add your first mailbox to start working with mail.</p>';
+  }
+
+  async function mbLoadAccounts() {
+    const r = await mbPost({ metod: 'get_accounts' });
+    mbAccounts = (r && r.data && r.data.accounts) || [];
+    mbRenderList();
+  }
+
+  /* ── first-sync progress (SSE sync_progress, phase "backfill") ────────────── */
+  // Only the first synchronisation is shown as a bar on the mailbox card: later
+  // syncs are small (the tree reflects them) and never flood the dispatcher.
+  function mbOnProgress(d) {
+    if (!d || d.phase !== 'backfill') return;
+    const id = mbInt(d.account_id);
+    const total = mbInt(d.total);
+    const done = mbInt(d.done);
+    if (!id || total <= 0) return;
+    mbProgress[id] = { done: done, total: total };
+    mbRenderList();
+    if (done >= total) {
+      // Hold the full bar for a moment, then clear it.
+      setTimeout(() => {
+        if (mbProgress[id] && mbProgress[id].done >= mbProgress[id].total) {
+          delete mbProgress[id];
+          mbRenderList();
+        }
+      }, 1200);
+    }
+  }
+
+  let mbES = null;         // EventSource on the agent's /mail/events
+  let mbESretry = null;    // reconnect timer while the agent is offline
+
+  // Opens the same SSE stream the Mailbox window uses and listens for sync_progress.
+  async function mbStartEvents() {
+    if (mbES) return;
+    try { await AgentMail.loadAgent(); } catch (e) { /* the post() calls retry anyway */ }
+    const es = (AgentMail.isOnline() && AgentMail.getAgent()) ? AgentMail.eventSource() : null;
+    if (!es) {
+      if (!mbESretry) mbESretry = setTimeout(() => { mbESretry = null; mbStartEvents(); }, 2000);
+      return;
+    }
+    mbES = es;
+    es.addEventListener('sync_progress', (ev) => {
+      let data = null;
+      try { data = ev && ev.data ? JSON.parse(ev.data) : null; } catch (e) { data = null; }
+      mbOnProgress(data);
+    });
+    es.onerror = () => {
+      try { es.close(); } catch (e) { /* ignore */ }
+      if (mbES === es) { mbES = null; mbStartEvents(); }
+    };
+  }
+
+  /* ── form view ── */
+  const mbCurProto = () => (mbEditing && mbEditing.protocol) || 'imap';
+
+  function mbRoleRows() {
+    if (!mbFolders.length) return '<p class="note">All folders already have a role.</p>';
+    return mbFolders.map(f => {
+      const cur = mbFolderRoles[f.id] || '';
+      const opts = MB_ROLES.map(([v, t]) =>
+        '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + mbEsc(t) + '</option>').join('');
+      return '<div class="field"><label>' + mbEsc(f.name) + '</label><select data-mb-role="' + f.id + '">' + opts + '</select></div>';
+    }).join('');
+  }
+
+  function mbEncOptions(cur) {
+    return MB_ENC.map(([v, t]) =>
+      '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + t + '</option>').join('');
+  }
+
+  function mbFormHTML() {
+    const d = mbEditing || {};
+    const isEdit = mbIsEdit();
+    const isPop = mbCurProto() === 'pop3';
+    const lockII = !mbCanChangeInitial();
+    const ii = isEdit ? (d.initial_import || '') : '';
+    const colorOpts = MB_COLORS.map((c, i) =>
+      '<option value="' + i + '"' + (i === mbInt(d.color) ? ' selected' : '') + '>' + MB_COLOR_NAMES[i] + '</option>').join('');
+    const initOpts = [['all', 'All mail'], ['new_only', 'New mail only']]
+      .map(([v, t]) => '<option value="' + v + '"' + (v === ii ? ' selected' : '') + '>' + t + '</option>').join('');
+
+    return '<div class="form-head"><b>' + (isEdit ? 'Edit mailbox' : 'New mailbox') + '</b>'
+      + '<button class="iconbtn" data-mbact="back">Close</button></div>'
+
+      + '<div class="field"><label for="mb-protocol">Incoming protocol</label>'
+      +   '<select id="mb-protocol"><option value="imap"' + (!isPop ? ' selected' : '') + '>IMAP</option>'
+      +   '<option value="pop3"' + (isPop ? ' selected' : '') + '>POP3</option></select></div>'
+
+      + '<h2 style="margin-top:12px">Main</h2>'
+      + '<div class="field"><label for="mb-display">Sender name</label>'
+      +   '<input type="text" id="mb-display" value="' + mbEsc(d.display_name || '') + '" placeholder="John Doe"></div>'
+      + '<div class="field"><label for="mb-email">Email address</label>'
+      +   '<input type="email" id="mb-email" value="' + mbEsc(d.email || '') + '" placeholder="john@gmail.com"></div>'
+
+      + '<h2 style="margin-top:12px">Incoming</h2>'
+      + '<div class="field"><label for="mb-imap-host" id="mb-imap-lbl">' + (isPop ? 'POP3' : 'IMAP') + ' host</label>'
+      +   '<input type="text" id="mb-imap-host" value="' + mbEsc(d.imap_host || '') + '" placeholder="' + (isPop ? 'pop.gmail.com' : 'imap.gmail.com') + '"></div>'
+      + '<div class="field"><label for="mb-imap-port">Port / encryption</label>'
+      +   '<span class="pair"><input type="number" id="mb-imap-port" min="1" max="65535" value="' + (mbInt(d.imap_port) || (isPop ? 995 : 993)) + '">'
+      +   '<select id="mb-imap-enc">' + mbEncOptions(d.imap_encryption || 'ssl') + '</select></span></div>'
+
+      + '<h2 style="margin-top:12px">Outgoing (SMTP)</h2>'
+      + '<div class="field"><label for="mb-smtp-host">SMTP host</label>'
+      +   '<input type="text" id="mb-smtp-host" value="' + mbEsc(d.smtp_host || '') + '" placeholder="smtp.gmail.com"></div>'
+      + '<div class="field"><label for="mb-smtp-port">Port / encryption</label>'
+      +   '<span class="pair"><input type="number" id="mb-smtp-port" min="1" max="65535" value="' + (mbInt(d.smtp_port) || 465) + '">'
+      +   '<select id="mb-smtp-enc">' + mbEncOptions(d.smtp_encryption || 'ssl') + '</select></span></div>'
+
+      + '<h2 style="margin-top:12px">Authentication</h2>'
+      + '<div class="field"><label for="mb-username">Login</label>'
+      +   '<input type="text" id="mb-username" autocomplete="off" value="' + mbEsc(d.username || '') + '"></div>'
+      + '<div class="field"><label for="mb-password">' + (isEdit ? 'Password (leave empty to keep unchanged)' : 'Password') + '</label>'
+      +   '<input type="password" id="mb-password" autocomplete="new-password"></div>'
+      + '<div class="field"><label class="chk" for="mb-cert"><input type="checkbox" id="mb-cert"'
+      +   (d.allow_invalid_cert ? ' checked' : '') + '>'
+      +   '<span>Allow invalid SSL certificate'
+      +     '<span class="hint">Accept a self-signed or expired TLS certificate. Insecure — enable only for a trusted test server.</span>'
+      +   '</span></label></div>'
+
+      + '<h2 style="margin-top:12px">Behavior</h2>'
+      + '<div class="field"><label for="mb-initial">' + (lockII ? 'First sync (locked)' : 'First sync')
+      +   '<span class="hint">' + (lockII ? 'Locked after the first synchronisation.' : 'What to download on the first synchronisation.') + '</span></label>'
+      +   '<select id="mb-initial"' + (lockII ? ' disabled' : '') + '>' + initOpts + '</select></div>'
+      + '<div class="field"><label class="chk"><input type="checkbox" id="mb-dispatcher"'
+      +   (d.dispatcher ? ' checked' : '') + '>Use dispatcher (review letters before download)</label></div>'
+      + '<div class="field' + (isPop ? ' hidden' : '') + '" id="mb-offline-row"><label class="chk"><input type="checkbox" id="mb-offline"'
+      +   (d.offline_mode ? ' checked' : '') + '>Offline mode — download message bodies so Body rules can match</label></div>'
+      + '<div class="field"><label class="chk"><input type="checkbox" id="mb-showimages"'
+      +   (d.show_inline_images ? ' checked' : '') + '>Show inline images without the privacy bar</label></div>'
+      + '<div class="field"><label for="mb-poll">Check for new mail (seconds)'
+      +   '<span class="hint">Empty or 0 = automatic. Allowed range: 10–86400.</span></label>'
+      +   '<input type="number" id="mb-poll" min="0" max="86400" placeholder="auto" value="' + (mbInt(d.poll_interval) || '') + '"></div>'
+      + '<div class="field"><label for="mb-color">Color'
+      +   '<span class="hint">Accent colour of this mailbox in the mail window (folder tree and badges).</span></label>'
+      +   '<select id="mb-color">' + colorOpts + '</select></div>'
+      + '<div class="field"><label for="mb-signature">Signature</label>'
+      +   '<textarea id="mb-signature" rows="3">' + mbEsc(d.signature || '') + '</textarea></div>'
+
+      + (isEdit ? '<h2 style="margin-top:12px">Folder roles</h2><div id="mb-roles">' + mbRoleRows() + '</div>' : '')
+
+      + '<div id="mb-notice" class="hidden"></div>'
+      + '<div id="mb-confirm" class="hidden"></div>'
+      + '<div class="actions">'
+      +   '<button class="primary" data-mbact="save" id="mb-save">' + (isEdit ? 'Save' : 'Add mailbox') + '</button>'
+      +   '<button class="ghost" data-mbact="test">Test connection</button>'
+      +   (isEdit ? '<button class="ghost" data-mbact="reimport">Re-import mail</button>' : '')
+      +   '<span class="sp"></span>'
+      +   '<button class="ghost" data-mbact="back">Cancel</button>'
+      + '</div>'
+      + '<div class="note" id="mb-status"></div>';
+  }
+
+  function mbRenderRoles() {
+    const box = $('mb-roles');
+    if (box) box.innerHTML = mbRoleRows();
+  }
+
+  function mbNotice(kind, text, accountId) {
+    const box = $('mb-notice');
+    if (!box) return;
+    if (!kind) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    box.className = 'confirm';
+    box.style.borderColor = kind === 'bound' ? '#f59e0b' : '#ef4444';
+    box.innerHTML = '<span>' + mbEsc(text) + '</span>'
+      + (kind === 'bound' && accountId
+        ? '<div class="actions" style="margin-top:6px"><button class="primary" data-mbact="move" data-id="' + accountId + '">Move here</button></div>'
+        : '');
+  }
+
+  function mbSetStatus(text, cls) {
+    const el = $('mb-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = cls === 'err' ? '#ef4444' : (cls === 'ok' ? '#22c55e' : '');
+  }
+
+  function mbSetBusy(on) {
+    mbBusy = on;
+    const b = $('mb-save');
+    if (b) { b.disabled = on; b.textContent = on ? 'Saving…' : (mbIsEdit() ? 'Save' : 'Add mailbox'); }
+  }
+
+  async function mbOpenForm(acc) {
+    mbEditing = acc || null;
+    mbFolders = []; mbFolderRoles = {}; mbConfirmDel = null; mbReset = null;
+    $('mb-list').classList.add('hidden');
+    const form = $('mb-form');
+    form.classList.remove('hidden');
+    form.innerHTML = mbFormHTML();
+    mbSetStatus('');
+    if (acc) await mbLoadRoles(acc.id);
+  }
+
+  function mbBack() {
+    mbEditing = null; mbFolders = []; mbFolderRoles = {}; mbReset = null; mbBusy = false;
+    const form = $('mb-form');
+    form.classList.add('hidden');
+    form.innerHTML = '';
+    $('mb-list').classList.remove('hidden');
+    mbRenderList();
+    mbLoadAccounts();
+  }
+
+  async function mbLoadRoles(accountId) {
+    mbFolders = [];
+    const r = await mbPost({ metod: 'get_folders' });
+    const list = (r && r.data && r.data.accounts) || [];
+    const found = list.find(a => mbInt(a.id) === mbInt(accountId));
+    if (found) {
+      /* Only folders without an auto-detected role can be assigned one. */
+      mbFolders = (found.folders || []).filter(f => f.type === 'other')
+        .map(f => ({ id: mbInt(f.id), name: f.display_name || f.name || '' }));
+    }
+    mbRenderRoles();
+  }
+
+  function mbProtocolChanged(v) {
+    const isPop = v === 'pop3';
+    const lbl = $('mb-imap-lbl'); if (lbl) lbl.textContent = (isPop ? 'POP3' : 'IMAP') + ' host';
+    const off = $('mb-offline-row'); if (off) off.classList.toggle('hidden', isPop);
+    const port = $('mb-imap-port');
+    if (port) {
+      // Switching the protocol flips the default port (993 <-> 995); a hand-typed port is left alone.
+      const from = isPop ? 993 : 995, to = isPop ? 995 : 993;
+      if (!mbInt(port.value) || mbInt(port.value) === from) port.value = to;
+    }
+    const host = $('mb-imap-host');
+    if (host) {
+      // The default host flips with the protocol (imap.<domain> <-> pop.<domain>); a custom host is left alone.
+      const re = isPop ? /^imap\./i : /^pop\./i;
+      if (re.test(host.value)) host.value = host.value.replace(re, isPop ? 'pop.' : 'imap.');
+    }
+  }
+
+  function mbBuildPayload() {
+    const proto = mbVal('mb-protocol') || 'imap';
+    const p = {
+      metod: 'save_account',
+      protocol: proto,
+      display_name: mbVal('mb-display'),
+      email: mbVal('mb-email'),
+      imap_host: mbVal('mb-imap-host'),
+      imap_port: mbInt(mbVal('mb-imap-port')) || (proto === 'pop3' ? 995 : 993),
+      imap_encryption: mbVal('mb-imap-enc'),
+      smtp_host: mbVal('mb-smtp-host'),
+      smtp_port: mbInt(mbVal('mb-smtp-port')) || 465,
+      smtp_encryption: mbVal('mb-smtp-enc'),
+      username: mbVal('mb-username'),
+      signature: mbVal('mb-signature'),
+      allow_invalid_cert: mbChk('mb-cert') ? 1 : 0,
+      dispatcher: mbChk('mb-dispatcher') ? 1 : 0,
+      offline_mode: (proto !== 'pop3' && mbChk('mb-offline')) ? 1 : 0,
+      show_inline_images: mbChk('mb-showimages') ? 1 : 0,
+      poll_interval: mbInt(mbVal('mb-poll')) || 0,
+      color: mbInt(mbVal('mb-color')),
+    };
+    const pwd = $('mb-password') ? $('mb-password').value : '';
+    if (pwd) p.password = pwd;
+    if (mbIsEdit()) p.id = mbEditing.id;
+    else p.initial_import = mbVal('mb-initial');
+    return p;
+  }
+
+  function mbCollectRoles() {
+    const out = {};
+    document.querySelectorAll('#mb-form select[data-mb-role]').forEach(sel => {
+      out[sel.dataset.mbRole] = sel.value || null;
+    });
+    return out;
+  }
+
+  function mbConnectionChanged(p) {
+    if (!mbIsEdit()) return false;
+    return mbHostDomain(p.imap_host) !== mbHostDomain(mbEditing.imap_host)
+      || p.username !== (mbEditing.username || '');
+  }
+
+  function mbSave() {
+    if (mbBusy) return;
+    mbNotice();
+    const p = mbBuildPayload();
+    const missing = [['mb-email', 'email'], ['mb-imap-host', 'incoming host'],
+                     ['mb-username', 'login'], ['mb-smtp-host', 'SMTP host']].find(([id]) => !mbVal(id));
+    if (missing) { mbNotice('err', 'Specify ' + missing[1]); return; }
+    if (!mbIsEdit() && !p.password) { mbNotice('err', 'Specify the mailbox password'); return; }
+    if (!mbIsEdit() && !p.initial_import) { mbNotice('err', 'Choose the first sync mode'); return; }
+    if (mbConnectionChanged(p)) { mbAskReset(() => mbSendSave(p)); return; }
+    mbSendSave(p);
+  }
+
+  function mbAskReset(onOk) {
+    mbReset = onOk;
+    const box = $('mb-confirm');
+    if (!box) return;
+    box.classList.remove('hidden');
+    box.className = 'confirm';
+    box.innerHTML = '<span>Local mail of this mailbox will be removed. Continue?</span>'
+      + '<div class="actions" style="margin-top:6px">'
+      +   '<button class="primary" data-mbact="reset-ok">Continue</button>'
+      +   '<button class="ghost" data-mbact="reset-cancel">Cancel</button>'
+      + '</div>';
+  }
+
+  function mbCloseReset() {
+    mbReset = null;
+    const box = $('mb-confirm');
+    if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+  }
+
+  async function mbSendSave(p) {
+    mbCloseReset(); mbSetBusy(true);
+    const r = await mbPost(p);
+    mbSetBusy(false);
+    if ($('mb-form').classList.contains('hidden')) return;   // form closed meanwhile
+    if (!mbOk(r)) { mbNotice('err', mbErr(r)); return; }
+
+    const id = mbInt(r.data.id || r.data.account_id);
+    const srv = r.data.server || {};
+
+    if (srv.error === 'already_bound') {
+      if ($('mb-password')) $('mb-password').value = '';
+      mbEditing = mbEditing || { id: id };
+      mbEditing.id = id;
+      mbNotice('bound', 'This mailbox is already connected to ' + (srv.agent_hostname || 'another agent'), id);
+      return;
+    }
+
+    /* Follow-ups on edit: first-sync mode (only while unlocked) and folder roles. */
+    if (mbIsEdit() && id) {
+      const policy = { metod: 'account_set_policy', account_id: id };
+      const ii = mbVal('mb-initial');
+      if (mbCanChangeInitial() && ii && ii !== (mbEditing.initial_import || '')) policy.initial_import = ii;
+      const roles = mbCollectRoles();
+      if (Object.keys(roles).length) policy.folder_roles = roles;
+      if (policy.initial_import || policy.folder_roles) await mbPost(policy);
+    }
+
+    if (srv.error === 'offline' || srv.error === 'pending') {
+      $('mb-list-msg').textContent = 'Registered on the server when the agent is online.';
+    }
+    mbBack();
+  }
+
+  async function mbDoMove(id) {
+    if (mbBusy) return;
+    mbBusy = true;
+    const r = await mbPost({ metod: 'mail_account_move', account_id: mbInt(id) });
+    mbBusy = false;
+    const srv = (r && r.data && r.data.server) || {};
+    if (srv.registered) { mbBack(); }
+    else { mbNotice('bound', 'Could not move the mailbox: ' + (srv.error || mbErr(r)), mbInt(id)); }
+  }
+
+  async function mbDoTest() {
+    const proto = mbVal('mb-protocol') || 'imap';
+    const p = {
+      metod: 'test_connection',
+      protocol: proto,
+      imap_host: mbVal('mb-imap-host'),
+      imap_port: mbInt(mbVal('mb-imap-port')) || (proto === 'pop3' ? 995 : 993),
+      imap_encryption: mbVal('mb-imap-enc'),
+      username: mbVal('mb-username'),
+      password: $('mb-password') ? $('mb-password').value : '',
+      allow_invalid_cert: mbChk('mb-cert') ? 1 : 0,
+    };
+    if (mbIsEdit()) p.account_id = mbEditing.id;
+    mbSetStatus('Testing connection…', '');
+    const r = await mbPost(p);
+    mbSetStatus(mbOk(r) ? (r.data.message || 'Connection successful') : mbErr(r), mbOk(r) ? 'ok' : 'err');
+  }
+
+  async function mbDoReimport() {
+    if (mbBusy || !mbIsEdit()) return;
+    mbBusy = true;
+    mbSetStatus('Re-importing…', '');
+    const r = await mbPost({ metod: 'mailbox_reimport', account_id: mbInt(mbEditing.id) });
+    mbBusy = false;
+    mbSetStatus(mbOk(r) ? 'Re-import started: every message is offered to the dispatcher again.' : mbErr(r),
+      mbOk(r) ? 'ok' : 'err');
+  }
+
+  async function mbDoDelete(acc) {
+    if (mbBusy) return;
+    mbBusy = true;
+    const keep = $('mb-del-keep') ? $('mb-del-keep').checked : true;
+    const r = await mbPost({ metod: 'delete_account', account_id: mbInt(acc.id), keep_replies: keep });
+    mbBusy = false;
+    mbConfirmDel = null;
+    if (!mbOk(r)) { $('mb-list-msg').textContent = mbErr(r); mbRenderList(); return; }
+    $('mb-list-msg').textContent = 'Mailbox deleted from this computer.';
+    mbLoadAccounts();
+  }
+
+  function mbOnClick(e) {
+    const b = e.target.closest('[data-mbact]');
+    if (!b) return;
+    const act = b.dataset.mbact;
+    switch (act) {
+      case 'add': mbOpenForm(null); break;
+      case 'back': mbBack(); break;
+      case 'edit': { const a = mbAccounts.find(x => mbInt(x.id) === mbInt(b.dataset.id)); if (a) mbOpenForm(a); break; }
+      case 'del': { const a = mbAccounts.find(x => mbInt(x.id) === mbInt(b.dataset.id));
+                    if (a) { mbConfirmDel = { id: mbInt(a.id), keepReplies: true }; mbRenderList(); } break; }
+      case 'del-cancel': mbConfirmDel = null; mbRenderList(); break;
+      case 'del-ok': { const a = mbAccounts.find(x => mbInt(x.id) === mbInt(b.dataset.id)); if (a) mbDoDelete(a); break; }
+      case 'save': mbSave(); break;
+      case 'test': mbDoTest(); break;
+      case 'reimport': mbDoReimport(); break;
+      case 'move': mbDoMove(b.dataset.id); break;
+      case 'reset-ok': if (mbReset) mbReset(); break;
+      case 'reset-cancel': mbCloseReset(); break;
+    }
+  }
+
+  function mbOnChange(e) {
+    if (e.target.id === 'mb-protocol') { mbProtocolChanged(e.target.value); return; }
+    const sel = e.target.closest('#mb-form select[data-mb-role]');
+    if (sel) mbFolderRoles[sel.dataset.mbRole] = sel.value;
+  }
+
+  // ── Storage (§9 T5): change of the agent-wide data folder ─────────────────
+  // The folder is fixed when the agent starts, so a change applies only after a
+  // restart. The user is asked whether to copy the existing data into the new
+  // folder; that copy then runs on the next start (before the DB and workers).
+  function stFmtBytes(n) {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let value = Number(n) || 0;
+    let i = 0;
+    while (value >= 1024 && i < units.length - 1) { value /= 1024; i += 1; }
+    return (i === 0 ? value : value.toFixed(value < 10 ? 1 : 0)) + ' ' + units[i];
+  }
+
+  // Save button: nothing to do when unchanged, otherwise ask about the data.
+  function stSave() {
+    const dir = mbVal('st-data-override');
+    if (dir === stSavedOverride) {
+      stDirty = false;
+      $('st-msg').textContent = 'No changes to save.';
+      return;
+    }
+    stPendingDir = dir;
+    stOpenDialog(dir);
+  }
+
+  // Confirmation dialog: the size of the current folder, the copy question and
+  // the explicit restart notice.
+  async function stOpenDialog(dir) {
+    $('stdlg-msg').textContent = '';
+    $('stdlg-body').innerHTML =
+      '<div style="margin-bottom:8px">The data folder will change:</div>' +
+      '<div style="margin-bottom:4px">From: <b>' + mbEsc(stCurrentDir || '—') + '</b> <span id="stdlg-size"></span></div>' +
+      '<div style="margin-bottom:10px">To: <b>' + mbEsc(dir || 'Default folder') + '</b></div>' +
+      '<div style="margin-bottom:8px">Copy the existing data to the new folder?</div>' +
+      '<div>The change only takes effect after the agent is restarted.</div>';
+    $('stdlg').classList.remove('hidden');
+    try {
+      const d = await getJson('/fs/size?path=' + encodeURIComponent(stCurrentDir));
+      if (d && typeof d.size === 'number') {
+        $('stdlg-size').textContent = '(' + stFmtBytes(d.size) + ', ' + (d.files || 0) + ' files)';
+      }
+    } catch (e) { /* the size is best-effort */ }
+  }
+
+  function stCloseDialog() {
+    $('stdlg').classList.add('hidden');
+    stPendingDir = null;
+  }
+
+  // Persists the change; `migrate` tells the agent to copy the old folder on start.
+  async function stPersist(migrate) {
+    if (stPendingDir === null) return;
+    const dir = stPendingDir;
+    const msg = $('stdlg-msg');
+    try {
+      const r = await fetch('/settings/set', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data_dir_override: dir, migrate: !!migrate }),
+      });
+      const d = await r.json();
+      if (d && d.ok) {
+        stDirty = false;
+        stSavedOverride = dir;
+        stCloseDialog();
+        $('st-msg').textContent = migrate
+          ? 'Folder saved. The data is copied and the change applied after the agent is restarted.'
+          : 'Folder saved. Restart the agent to apply the change.';
+        // Good UX (§9 T5): the full restart is required to pick up the new folder.
+        $('st-restart-app').classList.remove('hidden');
+      } else {
+        msg.textContent = 'Error: ' + ((d && d.error) || 'unknown');
+      }
+    } catch (e) {
+      msg.textContent = 'Connection error';
+    }
+  }
+
+  $('mb-add').addEventListener('click', () => mbOpenForm(null));
+  $('st-save').addEventListener('click', stSave);
+  $('st-restart-app').addEventListener('click', async () => {
+    $('st-msg').textContent = 'Restarting the agent…';
+    try { await fetch('/restart/app', { method: 'POST' }); } catch (e) { /* the app relaunches */ }
+  });
+  $('stdlg-copy').addEventListener('click', () => stPersist(true));
+  $('stdlg-nocopy').addEventListener('click', () => stPersist(false));
+  $('stdlg-cancel').addEventListener('click', stCloseDialog);
+  $('stdlg').addEventListener('click', (e) => { if (e.target === $('stdlg')) stCloseDialog(); });
+  $('sec-mailboxes').addEventListener('click', mbOnClick);
+  $('sec-mailboxes').addEventListener('change', mbOnChange);
+
+  // ── Folder / file picker (§9 T5) ───────────────────────────────────────────
+  // Explorer-like browser: the left column is a lazy tree of drives/folders
+  // (via /fs/roots + /fs/list), the right column shows the selected folder's
+  // subfolders — and, in "file" mode, its matching .mp3/.wav files too.
+  // No native dialog plugin required.
+  let fspRoots = [];        // drive roots (top of the tree)
+  let fspChildren = {};     // path → entries of a folder (loaded lazily)
+  let fspExpanded = {};     // path → true when expanded in the tree
+  let fspSelected = '';     // currently selected folder (highlighted)
+  let fspCurrent = '';      // folder that "Select this folder" will return
+  let fspMode = 'dir';      // 'dir' — choose a folder; 'file' — choose a sound file
+  let fspFile = '';         // path of the file selected in "file" mode
+
+  // Whether a file name is a sound file the agent can play.
+  function isSoundFile(name) {
+    const n = name.toLowerCase();
+    return n.endsWith('.mp3') || n.endsWith('.wav');
+  }
+
+  // Fetches the entries of `path` (hidden entries filtered out).
+  async function fspListEntries(path) {
+    try {
+      const d = await getJson('/fs/list?path=' + encodeURIComponent(path));
+      return (d.entries || []).filter(e => !e.is_hidden);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // Renders one tree node (folders only) and its already-loaded children.
+  function fspNodeHTML(e, depth) {
+    const open = !!fspExpanded[e.path];
+    const kids = fspChildren[e.path];
+    let html = '<div class="ptree-row' + (e.path === fspSelected ? ' sel' : '') + '"'
+      + ' data-path="' + mbEsc(e.path) + '" style="padding-left:' + (4 + depth * 14) + 'px">'
+      + '<span class="ptree-tw" data-tw="' + mbEsc(e.path) + '">' + (open ? '▾' : '▸') + '</span>'
+      + '<span class="ptree-nm">' + mbEsc(e.name) + '</span></div>';
+    if (open) {
+      html += kids === undefined
+        ? '<div class="ptree-load" style="padding-left:' + (4 + (depth + 1) * 14) + 'px">Loading…</div>'
+        : kids.filter(k => k.is_dir).map(k => fspNodeHTML(k, depth + 1)).join('');
+    }
+    return html;
+  }
+
+  function fspRenderTree() {
+    $('fsp-tree').innerHTML = fspRoots.length
+      ? fspRoots.map(r => fspNodeHTML(r, 0)).join('')
+      : '<p class="note" style="padding:8px">No drives found.</p>';
+  }
+
+  // Ensures a folder is expanded, loading its children on first expand.
+  async function fspExpand(path) {
+    fspExpanded[path] = true;
+    if (fspChildren[path] === undefined) {
+      fspRenderTree();                       // show the "Loading…" placeholder
+      fspChildren[path] = await fspListEntries(path);
+    }
+  }
+
+  // Selects a folder: highlights it, expands it and shows its contents. In "file"
+  // mode the matching sound files of the folder are listed alongside the folders.
+  async function fspGo(path) {
+    fspSelected = path;
+    fspCurrent = path;
+    fspFile = '';
+    $('fsp-path').textContent = path;
+    const list = $('fsp-list');
+    if (!fspExpanded[path] || fspChildren[path] === undefined) await fspExpand(path);
+    fspRenderTree();
+    list.innerHTML = '<p class="note" style="padding:8px">Loading…</p>';
+    const entries = fspChildren[path] || [];
+    const dirs = entries.filter(e => e.is_dir);
+    const files = fspMode === 'file'
+      ? entries.filter(e => e.is_file && isSoundFile(e.name)) : [];
+    const folderRows = dirs.map(e => '<div class="picker-item" data-kind="dir" data-path="'
+      + mbEsc(e.path) + '"><span class="ico">▸</span>' + mbEsc(e.name) + '</div>');
+    const fileRows = files.map(e => '<div class="picker-item" data-kind="file" data-path="'
+      + mbEsc(e.path) + '"><span class="ico">♪</span>' + mbEsc(e.name) + '</div>');
+    const rows = folderRows.concat(fileRows);
+    list.innerHTML = rows.length
+      ? rows.join('')
+      : '<p class="note" style="padding:8px">Nothing here.</p>';
+  }
+
+  // Expands the tree from the drive root down to `path`, without touching the
+  // right pane (used when opening the picker at the current data folder).
+  async function fspReveal(path) {
+    const lower = path.toLowerCase();
+    const root = fspRoots.find(r => lower.startsWith(r.path.toLowerCase()));
+    if (!root) return;
+    let cur = root.path;
+    if (!fspExpanded[cur]) await fspExpand(cur);
+    const rest = path.slice(cur.length).split(/[\\/]+/).filter(Boolean);
+    for (const seg of rest) {
+      const next = (fspChildren[cur] || []).find(
+        k => k.is_dir && k.name.toLowerCase() === seg.toLowerCase());
+      if (!next) break;
+      if (!fspExpanded[next.path]) await fspExpand(next.path);
+      cur = next.path;
+    }
+  }
+
+  // Fetches the drive roots for the top of the tree. Falls back to probing the
+  // drive letters through /fs/list if /fs/roots is unavailable or empty.
+  async function fspLoadRoots() {
+    try {
+      const d = await getJson('/fs/roots');
+      const roots = (d.roots || []).filter(e => !e.is_hidden);
+      if (roots.length) return roots;
+    } catch (e) { /* fall through to probing */ }
+    return await fspProbeDrives();
+  }
+
+  async function fspProbeDrives() {
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const probed = await Promise.all(letters.map(async (L) => {
+      const path = L + ':\\';
+      try {
+        const r = await fetch('/fs/list?path=' + encodeURIComponent(path), { cache: 'no-store' });
+        return r.ok ? { name: path, path: path, is_dir: true, is_hidden: false } : null;
+      } catch (e) { return null; }
+    }));
+    return probed.filter(Boolean);
+  }
+
+  // The folder the picker should start at. In "file" mode it is the folder of the
+  // currently chosen sound; otherwise the Storage folder (ignoring the "Default"/"—"
+  // placeholder the label can hold — only an absolute path is used).
+  function fspStartPath() {
+    if (fspMode === 'file') {
+      const file = $('f-sound-file').value.trim();
+      const m = file.match(/^(.*)[\\/][^\\/]+$/);
+      return m ? m[1] : '';
+    }
+    const typed = mbVal('st-data-override');
+    if (typed) return typed;
+    const shown = $('st-data-dir').textContent.trim();
+    return (/^[A-Za-z]:[\\/]/.test(shown) || shown.charAt(0) === '/') ? shown : '';
+  }
+
+  // Loads the tree and the right pane at `start` (or just the drives if empty).
+  async function fspLoadAt(start) {
+    fspRoots = await fspLoadRoots();
+    if (start) {
+      await fspReveal(start);
+      fspSelected = start;
+      fspCurrent = start;
+      fspRenderTree();
+      await fspGo(start);
+    } else {
+      fspRenderTree();
+      $('fsp-path').textContent = '—';
+      $('fsp-list').innerHTML = '<p class="note" style="padding:8px">Select a drive or folder.</p>';
+    }
+  }
+
+  // Opens the picker. `target` = 'sound' chooses a .mp3/.wav file, otherwise a folder.
+  async function fspOpen(target) {
+    fspMode = target === 'sound' ? 'file' : 'dir';
+    fspFile = '';
+    $('fsp-title').textContent = fspMode === 'file' ? 'Choose a sound file' : 'Choose folder';
+    $('fsp-select').textContent = fspMode === 'file' ? 'Select this file' : 'Select this folder';
+    fspChildren = {};
+    fspExpanded = {};
+    fspSelected = '';
+    fspCurrent = '';
+    $('fspicker').classList.remove('hidden');
+    $('fsp-tree').innerHTML = '<p class="note" style="padding:8px">Loading…</p>';
+    $('fsp-list').innerHTML = '';
+    await fspLoadAt(fspStartPath());
+  }
+
+  // Reloads the drives (picks up newly mounted ones) and re-opens the same folder.
+  async function fspRefresh() {
+    const keep = fspSelected || fspCurrent || fspStartPath();
+    fspChildren = {};
+    fspExpanded = {};
+    $('fsp-tree').innerHTML = '<p class="note" style="padding:8px">Loading…</p>';
+    await fspLoadAt(keep);
+  }
+
+  function fspClose() { $('fspicker').classList.add('hidden'); }
+
+  $('st-browse').addEventListener('click', () => fspOpen('dir'));
+  $('f-sound-browse').addEventListener('click', () => fspOpen('sound'));
+  $('st-clear').addEventListener('click', () => {
+    $('st-data-override').value = '';
+    stDirty = true;
+  });
+  $('fsp-close').addEventListener('click', fspClose);
+  $('fsp-cancel').addEventListener('click', fspClose);
+  $('fsp-refresh').addEventListener('click', fspRefresh);
+  $('fsp-select').addEventListener('click', () => {
+    if (fspMode === 'file') {
+      if (fspFile) { $('f-sound-file').value = fspFile; genDirty = true; }
+    } else if (fspCurrent) {
+      $('st-data-override').value = fspCurrent;
+      stDirty = true;
+    }
+    fspClose();
+  });
+  // Left column: the arrow toggles expand/collapse, the label selects a folder.
+  $('fsp-tree').addEventListener('click', async (e) => {
+    const tw = e.target.closest('[data-tw]');
+    if (tw) {
+      const path = tw.dataset.tw;
+      if (fspExpanded[path]) { delete fspExpanded[path]; fspRenderTree(); }
+      else { await fspExpand(path); fspRenderTree(); }
+      return;
+    }
+    const row = e.target.closest('.ptree-row');
+    if (row && row.dataset.path) await fspGo(row.dataset.path);
+  });
+  // Right column: a folder descends into it; a file is highlighted for selection.
+  $('fsp-list').addEventListener('click', (e) => {
+    const item = e.target.closest('.picker-item');
+    if (!item || !item.dataset.path) return;
+    if (item.dataset.kind === 'file') {
+      fspFile = item.dataset.path;
+      $('fsp-path').textContent = fspFile;
+      $('fsp-list').querySelectorAll('.picker-item').forEach((x) => x.classList.remove('sel'));
+      item.classList.add('sel');
+      return;
+    }
+    fspGo(item.dataset.path);
+  });
+  $('fspicker').addEventListener('click', (e) => { if (e.target === $('fspicker')) fspClose(); });
+
+  // ── Service ────────────────────────────────────────────────────────────────
+  async function loadWorkers() {
+    try {
+      const w = await getJson('/workers');
+      const list = w.workers || [];
+      const box = $('workers');
+      if (!list.length) {
+        box.innerHTML = '<div class="muted">No workers running</div>';
+      } else {
+        box.innerHTML = list.map((it) =>
+          '<div class="worker"><span>' + it.name + '</span>' +
+          '<span class="state">' + (it.state || '—') + '</span></div>'
+        ).join('');
+      }
+    } catch (e) { /* keep previous content */ }
+  }
+
+  async function post(url, label) {
+    try {
+      const r = await fetch(url, { method: 'POST' });
+      const d = await r.json();
+      $('svc-msg').textContent = (d && d.ok === false)
+        ? (label + ': error — ' + (d.error || 'unknown'))
+        : (label + ': command sent');
+    } catch (e) {
+      $('svc-msg').textContent = label + ': connection error';
+    }
+    setTimeout(refreshService, 400);
+  }
+
+  $('btn-ws').addEventListener('click', () => post('/restart/ws', 'WS restart'));
+  $('btn-workers').addEventListener('click', () => post('/restart/workers', 'Workers restart'));
+
+  function refreshService() {
+    loadSettings();
+    loadWorkers();
+  }
+
+  loadSettings();
+  loadWorkers();
+  mbStartEvents();
+  setInterval(loadWorkers, 2000);
+  setInterval(loadSettings, 5000);
+</script>
+</body>
+</html>

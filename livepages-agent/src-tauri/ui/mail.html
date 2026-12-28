@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>LivePages Agent — Mailbox</title>
+<!--
+  Mailbox window (ADR-09 §6 B). The agent serves this page and all NexusMail
+  assets from its own local HTTP server (127.0.0.1), so the window works fully
+  offline — without the LivePages server and without the internet.
+
+  Theme (ADR-09 §8 DQ4): a `?theme=light|dark` query parameter wins; otherwise the
+  last choice (localStorage) is used; otherwise dark. PortfolioUI is not loaded here,
+  so the `--pf-*` tokens it normally provides are declared locally below.
+-->
+<style>
+  /* ── Local copy of the PortfolioUI design tokens (PortfolioUI.css) ───────── */
+  :root {
+    --pf-r: 4px;
+    --pf-bg: #1e1e1e; --pf-surface: #252526; --pf-surface-2: #2d2d2d;
+    --pf-border: #3a3a3a; --pf-text: #cccccc; --pf-text-dim: #6b6b6b;
+    --pf-accent: #2980b9; --pf-accent-h: #1a6fa0;
+    --pf-hover: rgba(255,255,255,.05); --pf-input-bg: #161616;
+  }
+  html[data-theme="light"] {
+    --pf-bg: #f3f3f3; --pf-surface: #ffffff; --pf-surface-2: #f0f0f0;
+    --pf-border: #e0e0e0; --pf-text: #333333; --pf-text-dim: #888888;
+    --pf-hover: rgba(0,0,0,.04); --pf-input-bg: #fafafa;
+  }
+
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--pf-bg); }
+  #nm-app { height: 100%; overflow: hidden; }
+</style>
+<link rel="stylesheet" href="/mailbox/asset/NexusMail.css">
+</head>
+<body>
+
+<div id="nm-app" data-theme="dark">
+
+  <header id="topbar">
+    <div class="tb-left">
+      <button class="tbtn compose-btn-top" id="btn-compose" type="button" title="Compose message (C)">
+        <span class="tb-ic" id="compose-ic"></span><span class="tbtn-tx">Compose</span>
+      </button>
+      <button class="tbtn" id="btn-sync" type="button" title="Sync mail">
+        <span class="tb-ic" id="sync-ic"></span><span class="tbtn-tx">Sync</span>
+      </button>
+    </div>
+    <label class="search" id="searchbox" for="search">
+      <span class="search-ic" id="search-ic"></span>
+      <input id="search" type="text" placeholder="Search all accounts…" autocomplete="off" spellcheck="false"/>
+      <kbd>/</kbd>
+    </label>
+    <div class="tb-right">
+      <!-- Место для системных кнопок если понадобятся -->
+    </div>
+  </header>
+
+  <div id="main">
+    <aside id="sidebar">
+      <nav id="tree" class="tree" aria-label="Accounts and folders"></nav>
+      <div class="side-foot">
+        <div class="quota">
+          <div class="quota-bar"><i class="fill" id="quota-fill"></i></div>
+          <div class="quota-txt" id="quota-txt">Storage</div>
+        </div>
+        <button class="side-foot-btn" id="btn-add-acc" type="button" title="Connect another account">
+          <span class="sf-ic" id="addacc-ic"></span><span>Add account</span>
+        </button>
+      </div>
+    </aside>
+    <section id="listpane">
+      <div id="list-head"></div>
+      <div id="maillist" class="maillist" role="list"></div>
+    </section>
+    <section id="readpane">
+      <div id="read" class="read"></div>
+    </section>
+  </div>
+
+  <footer id="statusbar">
+    <div class="st-left"><span class="st-dot" id="st-dot"></span><span id="st-sync">Ready</span></div>
+    <div class="st-mid" id="st-path"></div>
+    <div class="st-right" id="st-hints"></div>
+  </footer>
+
+  <div id="overlay-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+</div>
+
+<!-- Theme must be applied before NexusMail.js reads localStorage in init(). -->
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get('theme');
+    if (t !== 'light' && t !== 'dark') {
+      try { t = localStorage.getItem('nexusmail.theme'); } catch (e) {}
+    }
+    if (t !== 'light' && t !== 'dark') t = 'dark';
+    try { localStorage.setItem('nexusmail.theme', t); } catch (e) {}
+    document.documentElement.setAttribute('data-theme', t);
+    var app = document.getElementById('nm-app');
+    if (app) app.setAttribute('data-theme', t);
+  })();
+</script>
+
+<!-- Load order matters: DOMPurify → MailFrame → AgentMail → MailDispatcher →
+     MailAccounts → NexusMail (see ADR-09 §9 G4). -->
+<script src="/mailbox/asset/purify.min.js"></script>
+<script src="/mailbox/asset/MailFrame.js"></script>
+<script src="/mailbox/asset/AgentMail.js"></script>
+<script src="/mailbox/asset/MailDispatcher.js"></script>
+<script src="/mailbox/asset/MailAccounts.js"></script>
+<script src="/mailbox/asset/NexusMail.js"></script>
+
+</body>
+</html>

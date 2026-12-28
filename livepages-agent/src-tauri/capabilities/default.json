@@ -1,0 +1,12 @@
+{
+  "identifier": "default",
+  "description": "Base permissions for LivePages Agent: tray, notification window, autostart, logs, window size, global shortcuts.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "autostart:default",
+    "opener:default",
+    "window-state:default",
+    "global-shortcut:default"
+  ]
+}

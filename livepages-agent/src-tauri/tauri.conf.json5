@@ -1,0 +1,64 @@
+// tauri.conf.json5 — Tauri 2 configuration
+// Rename to tauri.conf.json before building
+{
+  productName: "LivePages Agent",
+  version: "0.1.0",
+  identifier: "com.livepages.agent",
+
+  build: {
+    // No frontend — the app runs as a tray + WS client
+    // The window is hidden by default (visible: false below)
+    frontendDist: "../ui",
+  },
+
+  app: {
+    windows: [
+      {
+        title: "LivePages Agent",
+        width: 320,
+        height: 480,
+        resizable: false,
+        // The window is initially hidden — the app lives in the tray
+        visible: false,
+        decorations: true,
+      }
+    ],
+    security: { csp: null },
+    trayIcon: {
+      iconPath: "icons/tray_offline.png",
+      iconAsTemplate: false,
+      menuOnLeftClick: false,
+      tooltip: "LivePages Agent",
+    },
+  },
+
+  bundle: {
+    active: true,
+    targets: "all",
+    icon: [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+    ],
+    // Python workers are included in the bundle
+    resources: ["resources/*"],
+    windows: {
+      nsis: {
+        installMode: "currentUser",
+        displayLanguageSelector: false,
+      }
+    },
+    macOS: {
+      minimumSystemVersion: "10.15",
+    },
+  },
+
+  plugins: {
+    autostart: {
+      args: [],
+      macosLaunchAgentService: "com.livepages.agent",
+    }
+  },
+}

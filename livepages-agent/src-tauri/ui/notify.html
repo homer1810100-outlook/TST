@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>LivePages Agent</title>
+<!--
+  Agent notification window (ADR-09 §9 T2/T6). A frameless Tauri window (no system
+  title bar) that replaces the native OS toast, so the popup looks the same on every
+  platform and carries no "Windows PowerShell" caption.
+
+  Layout: two columns — a 28 px LivePages logo on the left, the title and up to five
+  letter lines on the right; a compact cross sits in the top-right corner. The window
+  has no fixed height: it is sized to the content, and after every render the page
+  reports its measured height to the shell (action "size"), which resizes the window.
+
+  The window is created once and reused: Rust writes the payload and shows the window,
+  this page polls GET /notify/data and re-renders whenever `id` changes. The accent
+  colour (info / ok / error) is a thin bar on the left edge.
+
+  Runtime: served from the agent's own local HTTP server (127.0.0.1), so it works
+  offline. Theme: a `?theme=` query parameter wins, otherwise the last choice
+  (localStorage), otherwise dark. PortfolioUI is not loaded here, so the `--pf-*`
+  tokens are declared locally.
+-->
+<style>
+  /* ── Local copy of the PortfolioUI design tokens (PortfolioUI.css) ───────── */
+  :root {
+    --pf-surface: #252526; --pf-text: #cccccc; --pf-text-dim: #6b6b6b;
+    --pf-hover: rgba(255,255,255,.06);
+    --nf-info: #2980b9; --nf-ok: #2e9e5b; --nf-error: #c0392b;
+  }
+  html[data-theme="light"] {
+    --pf-surface: #ffffff; --pf-text: #333333; --pf-text-dim: #888888;
+    --pf-hover: rgba(0,0,0,.05);
+  }
+
+  /* Height is driven by the content: the shell resizes the window to match. */
+  html, body {
+    margin: 0; overflow: hidden;
+    background: var(--pf-surface); color: var(--pf-text);
+    font: 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none;
+  }
+
+  /* The accent bar on the left edge marks the notification kind. */
+  #nf { position: relative; padding-left: 4px; }
+  #nf::before {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 4px;
+    background: var(--accent, var(--nf-info));
+  }
+
+  .nf-body {
+    display: grid; grid-template-columns: 28px 1fr; gap: 12px;
+    padding: 12px 12px 12px 16px;
+  }
+
+  .nf-logo { width: 28px; height: 28px; }
+  .nf-logo svg { display: block; width: 100%; height: 100%; }
+
+  .nf-right { display: flex; flex-direction: column; min-width: 0; }
+
+  .nf-head { display: flex; align-items: baseline; gap: 8px; }
+  .nf-title {
+    flex: 1; min-width: 0; font-weight: 700; font-size: 13.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .nf-close {
+    flex: none; width: 18px; height: 18px; padding: 0; margin: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 3px; background: transparent; cursor: pointer;
+    color: var(--pf-text-dim); align-self: flex-start;
+  }
+  .nf-close:hover { background: var(--pf-hover); color: var(--pf-text); }
+  .nf-close svg { width: 12px; height: 12px; }
+
+  .nf-lines { margin-top: 6px; }
+  .nf-line {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--pf-text); padding: 1px 0;
+  }
+  .nf-line .from { font-weight: 600; }
+  .nf-line .sep { color: var(--pf-text-dim); }
+
+  .nf-empty { color: var(--pf-text-dim); }
+</style>
+</head>
+<body>
+
+<div id="nf">
+  <div class="nf-body">
+    <div class="nf-logo" aria-hidden="true">
+      <!-- LivePages mark — kept in sync with portfolio/favicon.svg. -->
+      <svg viewBox="0 0 32 32">
+        <rect width="32" height="32" rx="7" fill="#20579b"/>
+        <rect x="7" y="6" width="11" height="2" rx="1" fill="white" opacity=".5"/>
+        <rect x="7" y="10" width="8" height="2" rx="1" fill="white" opacity=".5"/>
+        <rect x="7" y="19" width="11" height="2" rx="1" fill="white" opacity=".35"/>
+        <rect x="7" y="23" width="7" height="2" rx="1" fill="white" opacity=".35"/>
+        <polygon points="17,15 26,20 17,25" fill="white"/>
+      </svg>
+    </div>
+    <div class="nf-right">
+      <div class="nf-head">
+        <span class="nf-title" id="title">New mail</span>
+        <button class="nf-close" id="close" type="button" title="Close" aria-label="Close">
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round">
+            <path d="M2 2l8 8M10 2l-8 8"/>
+          </svg>
+        </button>
+      </div>
+      <div class="nf-lines" id="lines"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── Theme must be applied before first paint ────────────────────────────────
+  var t = new URLSearchParams(location.search).get('theme');
+  if (t !== 'light' && t !== 'dark') {
+    try { t = localStorage.getItem('nexusmail.theme'); } catch (e) {}
+  }
+  if (t !== 'light' && t !== 'dark') t = 'dark';
+  try { localStorage.setItem('nexusmail.theme', t); } catch (e) {}
+  document.documentElement.setAttribute('data-theme', t);
+
+  var AUTO_HIDE_MS = 8000;   // auto-hide pause (ADR-09 §9 T2)
+  var POLL_MS = 500;         // payload poll interval
+
+  var ACCENTS = { info: 'var(--nf-info)', ok: 'var(--nf-ok)', error: 'var(--nf-error)' };
+
+  var root = document.getElementById('nf');
+  var titleEl = document.getElementById('title');
+  var linesEl = document.getElementById('lines');
+
+  var renderedId = -1;
+  var hideTimer = null;
+  var hovering = false;
+
+  function render(payload) {
+    titleEl.textContent = payload.title || '';
+    root.style.setProperty('--accent', ACCENTS[payload.accent] || ACCENTS.info);
+
+    var lines = Array.isArray(payload.lines) ? payload.lines : [];
+    linesEl.innerHTML = '';
+    if (!lines.length) {
+      var empty = document.createElement('div');
+      empty.className = 'nf-line nf-empty';
+      empty.textContent = '—';
+      linesEl.appendChild(empty);
+    } else {
+      for (var i = 0; i < lines.length; i++) {
+        var row = document.createElement('div');
+        row.className = 'nf-line';
+        row.textContent = lines[i];
+        linesEl.appendChild(row);
+      }
+    }
+    // The window has no fixed height: after layout, tell the shell how tall the
+    // content actually is so the popup fits it exactly (ADR-09 §9 T2).
+    requestAnimationFrame(reportSize);
+  }
+
+  function reportSize() {
+    var height = Math.ceil(root.getBoundingClientRect().height);
+    if (height > 0) sendAction('size', { height: height });
+  }
+
+  function armAutoHide() {
+    clearTimeout(hideTimer);
+    if (hovering) return;
+    hideTimer = setTimeout(function () { sendAction('hide'); }, AUTO_HIDE_MS);
+  }
+
+  function sendAction(action, extra) {
+    // The window is opened with ?token=, which the local server turns into a
+    // cookie; the same-origin POST therefore passes the token middleware.
+    var body = { action: action };
+    if (extra) { for (var k in extra) body[k] = extra[k]; }
+    try {
+      fetch('/notify/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+    } catch (e) { /* window is hidden by the shell anyway */ }
+  }
+
+  function fetchPayload() {
+    fetch('/notify/data')
+      .then(function (r) { return r.json(); })
+      .then(function (payload) {
+        if (payload && payload.id !== renderedId) {
+          renderedId = payload.id;
+          render(payload);
+          armAutoHide();
+        }
+      })
+      .catch(function () { /* keep polling */ });
+  }
+
+  // The shell calls this right after showing the window, so the popup updates at
+  // once instead of waiting for the next poll tick (a hidden webview throttles timers).
+  window.__nfRefresh = fetchPayload;
+
+  // Hover pauses the countdown; leaving resumes it (ADR-09 §9 T2).
+  document.body.addEventListener('mouseenter', function () { hovering = true; clearTimeout(hideTimer); });
+  document.body.addEventListener('mouseleave', function () { hovering = false; armAutoHide(); });
+
+  // A click anywhere but the cross opens the full Mailbox.
+  root.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('#close')) return;
+    sendAction('mailbox');
+  });
+  document.getElementById('close').addEventListener('click', function (e) {
+    e.stopPropagation();
+    sendAction('hide');
+  });
+
+  // Esc hides the popup.
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') sendAction('hide');
+  });
+
+  fetchPayload();
+  setInterval(fetchPayload, POLL_MS);
+})();
+</script>
+</body>
+</html>
