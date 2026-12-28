@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VideoFlow — автономный редактор</title>
+  <!--
+    Автономная оболочка запуска. Глобальные стили разрешены только здесь
+    (п. 28.3); модуль редактора стилизован строго в пределах .vf-editor.
+  -->
+  <link rel="stylesheet" href="styles/tokens.css?v=vf20261226f">
+  <link rel="stylesheet" href="styles/layout.css?v=vf20261226f">
+  <link rel="stylesheet" href="styles/controls.css?v=vf20261226f">
+  <link rel="stylesheet" href="styles/panels.css?v=vf20261226f">
+  <link rel="stylesheet" href="styles/timeline.css?v=vf20261226f">
+  <link rel="stylesheet" href="styles/dialogs.css?v=vf20261226f">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      background: #202124;
+      font-family: "Segoe UI", Tahoma, system-ui, sans-serif;
+    }
+    #videoflow-root {
+      flex: 1;
+      min-height: 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="videoflow-root"></div>
+  <script type="module" src="js/main.js?v=vf20261226f"></script>
+</body>
+</html>

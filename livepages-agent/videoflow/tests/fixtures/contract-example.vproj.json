@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "id": "project_001",
+  "name": "Демонстрационный проект",
+
+  "settings": {
+    "canvas": {
+      "width": 1920,
+      "height": 1080
+    },
+    "frameRate": {
+      "num": 30,
+      "den": 1
+    },
+    "sampleRate": 48000,
+    "background": "#000000",
+    "ext": {}
+  },
+
+  "assets": [
+    {
+      "id": "asset_001",
+      "kind": "video",
+      "name": "example.mp4",
+
+      "source": {
+        "type": "local",
+        "path": "C:/Media/example.mp4",
+        "ext": {}
+      },
+
+      "fingerprint": {
+        "size": 124567890,
+        "mtime": 1700000000000
+      },
+
+      "duration": 120.5,
+
+      "streams": [
+        {
+          "id": "stream_video_0",
+          "index": 0,
+          "type": "video",
+          "codec": "h264",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": {
+            "num": 30,
+            "den": 1
+          },
+          "ext": {}
+        },
+        {
+          "id": "stream_audio_1",
+          "index": 1,
+          "type": "audio",
+          "codec": "aac",
+          "sampleRate": 48000,
+          "channels": 2,
+          "ext": {}
+        }
+      ],
+
+      "metadata": {},
+      "ext": {}
+    }
+  ],
+
+  "tracks": [
+    {
+      "id": "track_v1",
+      "type": "video",
+      "name": "Видео 1",
+      "order": 0,
+      "enabled": true,
+      "locked": false,
+
+      "clips": [
+        {
+          "id": "clip_v1",
+          "kind": "video",
+          "assetId": "asset_001",
+          "streamId": "stream_video_0",
+
+          "timelineStart": 0,
+          "sourceIn": 5,
+          "sourceOut": 25,
+          "speed": 1,
+          "enabled": true,
+
+          "video": {
+            "fit": "contain",
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+
+            "fadeIn": {
+              "duration": 0,
+              "color": "#000000"
+            },
+
+            "fadeOut": {
+              "duration": 0,
+              "color": "#000000"
+            },
+
+            "ext": {}
+          },
+
+          "effects": [],
+          "ext": {}
+        }
+      ],
+
+      "ext": {}
+    },
+
+    {
+      "id": "track_a1",
+      "type": "audio",
+      "name": "Аудио 1",
+      "order": 0,
+      "enabled": true,
+      "locked": false,
+      "gain": 1,
+      "muted": false,
+
+      "clips": [
+        {
+          "id": "clip_a1",
+          "kind": "audio",
+          "assetId": "asset_001",
+          "streamId": "stream_audio_1",
+
+          "timelineStart": 0,
+          "sourceIn": 5,
+          "sourceOut": 25,
+          "speed": 1,
+          "enabled": true,
+
+          "audio": {
+            "gain": 1,
+            "muted": false,
+            "fadeIn": 0,
+            "fadeOut": 0,
+            "envelope": [],
+            "ext": {}
+          },
+
+          "effects": [],
+          "ext": {}
+        }
+      ],
+
+      "ext": {}
+    }
+  ],
+
+  "links": [
+    {
+      "id": "link_001",
+      "clipIds": [
+        "clip_v1",
+        "clip_a1"
+      ],
+      "ext": {}
+    }
+  ],
+
+  "transitions": [],
+  "regions": [],
+
+  "export": {
+    "preset": "mp4_h264_aac",
+    "ext": {}
+  },
+
+  "ext": {}
+}

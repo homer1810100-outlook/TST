@@ -1,0 +1,264 @@
+/* VideoFlow — стандартные элементы управления (п. 17.2: кнопки 24–28 px, поля 22–26 px). */
+
+/* Тонкие скроллбары во всех внутренних областях, цвета из токенов текущей темы. */
+.vf-editor * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vf-scroll-thumb) transparent;
+}
+.vf-editor *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.vf-editor *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.vf-editor *::-webkit-scrollbar-thumb {
+  background: var(--vf-scroll-thumb);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+.vf-editor *::-webkit-scrollbar-thumb:hover {
+  background: var(--vf-scroll-thumb-hover);
+  background-clip: padding-box;
+}
+
+.vf-editor .vf-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: var(--vf-btn-h);
+  min-width: var(--vf-btn-w);
+  padding: 0 6px;
+  background: var(--vf-panel);
+  border: var(--vf-border-w) solid var(--vf-border);
+  border-radius: var(--vf-radius);
+  color: var(--vf-text);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.vf-editor .vf-btn:hover:not(:disabled) {
+  background: var(--vf-hover);
+}
+.vf-editor .vf-btn:active:not(:disabled) {
+  background: var(--vf-active);
+}
+.vf-editor .vf-btn.vf-active {
+  background: var(--vf-accent-soft);
+  border-color: var(--vf-accent);
+  color: var(--vf-text);
+}
+.vf-editor .vf-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.vf-editor .vf-btn-icon {
+  width: var(--vf-btn-w);
+  padding: 0;
+}
+.vf-editor .vf-btn-primary {
+  background: var(--vf-accent);
+  border-color: var(--vf-accent);
+  color: #FFFFFF;
+}
+.vf-editor .vf-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--vf-accent);
+}
+.vf-editor .vf-icon-wrap, .vf-editor .vf-icon {
+  display: inline-flex;
+  flex: none;
+  color: inherit;
+}
+
+/* Выпадающие меню (меню проекта, монтажа, инструментов). */
+.vf-editor .vf-menu-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.vf-editor .vf-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  min-width: 180px;
+  padding: 3px 0;
+  background: var(--vf-panel);
+  border: var(--vf-border-w) solid var(--vf-border);
+  border-radius: var(--vf-radius-lg);
+  box-shadow: var(--vf-shadow-menu);
+  z-index: 200;
+}
+.vf-editor .vf-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 10px 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vf-editor .vf-menu-item:hover:not(.vf-disabled) {
+  background: var(--vf-hover);
+}
+.vf-editor .vf-menu-item.vf-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.vf-editor .vf-menu-item .vf-menu-shortcut {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--vf-text-2);
+  font-size: var(--vf-fs-aux);
+}
+.vf-editor .vf-menu-sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--vf-border);
+}
+
+/* Поля ввода. */
+.vf-editor .vf-input {
+  height: var(--vf-input-h);
+  padding: 0 5px;
+  background: var(--vf-input-bg);
+  border: var(--vf-border-w) solid var(--vf-border);
+  border-radius: var(--vf-radius);
+  color: var(--vf-text);
+  min-width: 0;
+}
+.vf-editor .vf-input:focus {
+  outline: 1px solid var(--vf-accent);
+  outline-offset: -1px;
+}
+.vf-editor .vf-input:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.vf-editor .vf-input-time {
+  font-family: var(--vf-font-mono);
+  text-align: right;
+  width: 84px;
+}
+.vf-editor .vf-input-num {
+  font-family: var(--vf-font-mono);
+  text-align: right;
+  width: 58px;
+}
+
+/* Вкладки (Медиа / Регионы). */
+.vf-editor .vf-tabs {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  height: 24px;
+  padding: 0 4px;
+  border-bottom: var(--vf-border-w) solid var(--vf-border);
+  background: var(--vf-toolbar);
+}
+.vf-editor .vf-tab {
+  height: 22px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--vf-text-2);
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--vf-radius) var(--vf-radius) 0 0;
+}
+.vf-editor .vf-tab.vf-active {
+  color: var(--vf-text);
+  background: var(--vf-panel);
+  border-color: var(--vf-border);
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+}
+
+/* Переключатели и ползунки. */
+.vf-editor .vf-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  background: var(--vf-border);
+  border-radius: 2px;
+  outline: none;
+}
+.vf-editor .vf-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--vf-accent);
+  cursor: pointer;
+  border: none;
+}
+.vf-editor .vf-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--vf-accent);
+  cursor: pointer;
+  border: none;
+}
+/* Индикатор уровня звука монитора (PLAY-03). */
+.vf-editor .vf-level {
+  width: 56px;
+  height: 6px;
+  background: var(--vf-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.vf-editor .vf-level-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--vf-accent);
+  transition: width 80ms linear;
+}
+
+/* Значки состояний. */
+.vf-editor .vf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 15px;
+  padding: 0 4px;
+  border: 1px solid var(--vf-border);
+  border-radius: var(--vf-radius);
+  font-size: var(--vf-fs-aux);
+  color: var(--vf-text-2);
+}
+.vf-editor .vf-badge-warn {
+  color: var(--vf-warn);
+  border-color: var(--vf-warn);
+}
+.vf-editor .vf-badge-accent {
+  color: var(--vf-accent);
+  border-color: var(--vf-accent);
+}
+
+/* Подсказки (title-атрибуты обеспечивают текст и сочетания клавиш). */
+.vf-editor .vf-btn[data-vf-shortcut]::after {
+  content: none;
+}
+
+/* Общие утилиты. */
+.vf-editor .vf-spacer {
+  flex: 1;
+}
+.vf-editor .vf-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.vf-editor .vf-muted {
+  color: var(--vf-text-2);
+}
+.vf-editor .vf-mono {
+  font-family: var(--vf-font-mono);
+}

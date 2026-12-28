@@ -1,0 +1,495 @@
+/* VideoFlow — таймлайн (п. 19). */
+
+/* ─── Полоса инструментов таймлайна ─── */
+.vf-editor .vf-timeline-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 6px;
+  background: var(--vf-toolbar);
+  border-bottom: 1px solid var(--vf-border);
+}
+.vf-editor .vf-timeline-toolbar .vf-zoom-value {
+  min-width: 42px;
+  text-align: center;
+  color: var(--vf-text-2);
+  font-family: var(--vf-font-mono);
+  font-size: var(--vf-fs-aux);
+}
+
+/* ─── Тело таймлайна: шапки дорожек + область прокрутки ─── */
+.vf-editor .vf-timeline-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+.vf-editor .vf-timeline-side {
+  flex: none;
+  width: var(--vf-track-head-w);
+  border-right: 1px solid var(--vf-border);
+  background: var(--vf-panel);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.vf-editor .vf-side-label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--vf-text-2);
+  border-bottom: 1px solid var(--vf-border);
+  background: var(--vf-toolbar);
+  font-size: var(--vf-fs-aux);
+}
+.vf-editor .vf-side-label.vf-side-overview { height: 22px; }
+.vf-editor .vf-side-label.vf-side-regions { height: 18px; }
+.vf-editor .vf-side-label.vf-side-time { height: 22px; }
+.vf-editor .vf-track-headers {
+  flex: 1;
+  overflow: hidden;
+}
+.vf-editor .vf-track-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--vf-border);
+  background: var(--vf-panel);
+  overflow: hidden;
+}
+.vf-editor .vf-track-header {
+  position: relative;
+}
+.vf-editor .vf-track-header.vf-track-video { height: var(--vf-lane-video-h); }
+.vf-editor .vf-track-header.vf-track-audio { height: var(--vf-lane-audio-h); }
+/* Ручка изменения высоты дорожки (TL-01). */
+.vf-editor .vf-track-resize {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  cursor: ns-resize;
+}
+.vf-editor .vf-track-resize:hover {
+  background: var(--vf-accent);
+  opacity: 0.7;
+}
+.vf-editor .vf-track-header .vf-track-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vf-editor .vf-track-header .vf-track-name .vf-track-type {
+  display: block;
+  color: var(--vf-text-2);
+  font-size: var(--vf-fs-aux);
+}
+.vf-editor .vf-track-header .vf-track-toggles {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* Движок громкости аудиодорожки (FIX-4). */
+.vf-editor .vf-track-header .vf-track-gain {
+  flex: none;
+  width: 56px;
+  margin: 0;
+}
+.vf-editor .vf-track-header .vf-mini-btn {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--vf-radius);
+  color: var(--vf-text-2);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.vf-editor .vf-track-header .vf-mini-btn:hover:not(:disabled) {
+  background: var(--vf-hover);
+  color: var(--vf-text);
+}
+.vf-editor .vf-track-header .vf-mini-btn.vf-on {
+  color: var(--vf-accent);
+  border-color: var(--vf-border);
+}
+.vf-editor .vf-track-header .vf-mini-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ─── Виджет-область: обзор, регионы, линейка, дорожки ─── */
+.vf-editor .vf-timeline-viewport {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--vf-lane-empty);
+  display: flex;
+  flex-direction: column;
+}
+.vf-editor .vf-overview-strip {
+  flex: none;
+  height: 22px;
+  position: relative;
+  border-bottom: 1px solid var(--vf-border);
+  background: var(--vf-sunken);
+}
+.vf-editor .vf-overview-strip canvas, .vf-editor .vf-regions-strip canvas, .vf-editor .vf-ruler canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vf-editor .vf-regions-strip {
+  flex: none;
+  height: 18px;
+  position: relative;
+  border-bottom: 1px solid var(--vf-border);
+  background: var(--vf-sunken);
+  overflow: hidden;
+}
+.vf-editor .vf-region-chip {
+  position: absolute;
+  top: 2px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0.85;
+  cursor: pointer;
+  overflow: hidden;
+  font-size: var(--vf-fs-aux);
+  line-height: 12px;
+  padding: 0 3px;
+  color: #FFFFFF;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vf-editor .vf-region-chip.vf-selected {
+  outline: 1px solid var(--vf-text);
+  opacity: 1;
+}
+.vf-editor .vf-ruler {
+  flex: none;
+  height: 22px;
+  position: relative;
+  border-bottom: 1px solid var(--vf-border);
+  background: var(--vf-ruler-bg);
+  cursor: text;
+}
+.vf-editor .vf-lanes-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+}
+.vf-editor .vf-lanes {
+  position: relative;
+  min-width: 100%;
+}
+.vf-editor .vf-lane {
+  position: relative;
+  border-bottom: 1px solid var(--vf-border);
+  overflow: hidden;
+}
+
+/* Подсветка дорожки-цели при переносе клипов (TL-03). */
+.vf-editor .vf-lane.vf-drop-target {
+  background: rgba(59, 130, 246, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.6);
+}
+
+.vf-editor .vf-lane.vf-drop-locked {
+  background: rgba(239, 68, 68, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.6);
+}
+
+/* Предпросмотр вставки из буфера (TL-03). */
+.vf-editor .vf-paste-ghost {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1.5px dashed rgba(59, 130, 246, 0.9);
+  background: rgba(59, 130, 246, 0.14);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* Создание дорожек (TL-03). */
+.vf-editor .vf-track-add-row {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  flex: 0 0 auto;
+}
+
+.vf-editor .vf-track-add-row .vf-track-add {
+  flex: 1;
+  font-size: 10px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: var(--vf-radius-sm, 4px);
+  border: 1px dashed var(--vf-border);
+  background: transparent;
+  color: var(--vf-text-dim, #8b93a7);
+  cursor: pointer;
+}
+
+.vf-editor .vf-track-add-row .vf-track-add:hover {
+  color: var(--vf-text, #e6e9f2);
+  border-color: var(--vf-border-strong, #3a4256);
+}
+.vf-editor .vf-lane.vf-track-video { height: var(--vf-lane-video-h); background: var(--vf-lane-video); }
+.vf-editor .vf-lane.vf-track-audio { height: var(--vf-lane-audio-h); background: var(--vf-lane-audio); }
+.vf-editor .vf-lane.vf-disabled { opacity: 0.5; }
+
+/* ─── Клипы ─── */
+.vf-editor .vf-clip {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: var(--vf-radius);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  min-width: 2px;
+}
+.vf-editor[data-vf-theme="light"] .vf-clip {
+  border-color: rgba(0, 0, 0, 0.2);
+}
+.vf-editor .vf-clip .vf-clip-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.vf-editor .vf-clip .vf-clip-label {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  right: 3px;
+  font-size: var(--vf-fs-aux);
+  line-height: 12px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #FFFFFF;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  max-width: calc(100% - 6px);
+}
+.vf-editor .vf-clip .vf-clip-meta {
+  position: absolute;
+  left: 3px;
+  bottom: 1px;
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+}
+.vf-editor .vf-clip .vf-chip {
+  font-size: var(--vf-fs-aux);
+  line-height: 12px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.vf-editor[data-vf-theme="light"] .vf-clip .vf-clip-label, .vf-editor[data-vf-theme="light"] .vf-clip .vf-chip {
+  background: rgba(255, 255, 255, 0.75);
+  color: #20252B;
+}
+.vf-editor .vf-clip.vf-hover {
+  filter: brightness(1.1);
+}
+.vf-editor .vf-clip.vf-selected {
+  border-color: var(--vf-selection-ring);
+  box-shadow: inset 0 0 0 1px var(--vf-selection-ring);
+}
+.vf-editor .vf-clip.vf-selected-linked {
+  border-color: var(--vf-accent);
+  border-style: dashed;
+}
+.vf-editor .vf-clip.vf-disabled-clip {
+  opacity: 0.45;
+}
+.vf-editor .vf-clip.vf-offline {
+  border-color: var(--vf-warn);
+}
+
+/* Ручки трима и Fade. */
+.vf-editor .vf-clip .vf-trim-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+  z-index: 3;
+}
+.vf-editor .vf-clip .vf-trim-handle.vf-trim-left { left: 0; }
+.vf-editor .vf-clip .vf-trim-handle.vf-trim-right { right: 0; }
+.vf-editor .vf-clip .vf-trim-handle::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.65);
+  border-radius: 1px;
+}
+.vf-editor .vf-clip .vf-trim-handle.vf-trim-left::after { left: 2px; }
+.vf-editor .vf-clip .vf-trim-handle.vf-trim-right::after { right: 2px; }
+.vf-editor .vf-clip .vf-fade-handle {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  cursor: pointer;
+  z-index: 4;
+}
+.vf-editor .vf-clip .vf-fade-handle.vf-fade-in { left: 0; }
+.vf-editor .vf-clip .vf-fade-handle.vf-fade-out { right: 0; }
+.vf-editor .vf-clip .vf-fade-handle::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+.vf-editor .vf-clip .vf-fade-handle.vf-fade-in::after {
+  left: 1px;
+  border-width: 8px 8px 0 0;
+  border-color: rgba(255, 255, 255, 0.7) transparent transparent transparent;
+}
+.vf-editor .vf-clip .vf-fade-handle.vf-fade-out::after {
+  right: 1px;
+  border-width: 8px 0 0 8px;
+  border-color: rgba(255, 255, 255, 0.7) transparent transparent transparent;
+}
+
+/* Огибающая (STAGE 06, FX-01): точки поверх клипа. */
+.vf-editor .vf-clip .vf-env-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: crosshair;
+}
+.vf-editor .vf-clip .vf-env-point {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65);
+  cursor: grab;
+}
+.vf-editor .vf-clip .vf-env-point:hover {
+  background: var(--vf-accent);
+}
+
+/* Полоса перехода поверх стыка. */
+.vf-editor .vf-transition-band {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border: 1px solid var(--vf-accent);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--vf-accent-soft),
+    var(--vf-accent-soft) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+  border-radius: var(--vf-radius);
+  cursor: pointer;
+  z-index: 5;
+  overflow: hidden;
+  font-size: var(--vf-fs-aux);
+  color: var(--vf-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vf-editor .vf-transition-band.vf-selected {
+  outline: 1px solid var(--vf-selection-ring);
+}
+
+/* ─── Диапазон, плейхед, курсор, snap ─── */
+.vf-editor .vf-range-overlay {
+  position: absolute;
+  top: 40px; /* ниже полос обзора и регионов: курсор не заходит на обзорную полосу */
+  bottom: 0;
+  background: var(--vf-accent-soft);
+  border-left: 1px solid var(--vf-accent);
+  border-right: 1px solid var(--vf-accent);
+  pointer-events: none;
+  z-index: 8;
+}
+.vf-editor .vf-playhead {
+  position: absolute;
+  top: 40px; /* ниже полос обзора и регионов: курсор не заходит на обзорную полосу */
+  bottom: 0;
+  width: var(--vf-playhead-w);
+  background: var(--vf-playhead);
+  pointer-events: none;
+  z-index: 10;
+}
+.vf-editor .vf-playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -4px;
+  border-width: 5px 4px 0 4px;
+  border-style: solid;
+  border-color: var(--vf-playhead) transparent transparent transparent;
+}
+.vf-editor .vf-cursor-line {
+  position: absolute;
+  top: 40px; /* ниже полос обзора и регионов: курсор не заходит на обзорную полосу */
+  bottom: 0;
+  width: 1px;
+  background: var(--vf-text-2);
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 9;
+}
+.vf-editor .vf-snap-guide {
+  position: absolute;
+  top: 40px; /* ниже полос обзора и регионов: курсор не заходит на обзорную полосу */
+  bottom: 0;
+  width: 1px;
+  background: var(--vf-accent);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 11;
+}
+
+/* Визуализация жеста (будущие перетаскивания, раздел 19.9). */
+.vf-editor .vf-ghost-clip {
+  position: absolute;
+  opacity: 0.55;
+  z-index: 7;
+  pointer-events: none;
+}
+
+/* Скроллбары всех областей редактора заданы единообразно в controls.css. */

@@ -1,0 +1,129 @@
+/* VideoFlow — дизайн-токены.
+   Все правила ограничены корнем .vf-editor (п. 28.3: изоляция от стилей хоста). */
+
+.vf-editor {
+  /* Шрифты — только системные (внешние шрифты запрещены, п. 3.1). */
+  --vf-font: "Segoe UI", Tahoma, system-ui, -apple-system, Arial, sans-serif;
+  --vf-font-mono: Consolas, "Courier New", monospace;
+
+  /* Типографика: основной 11–12 px, вспомогательный 10–11 px, максимум 12 px. */
+  --vf-fs-main: 11px;
+  --vf-fs-aux: 10px;
+  --vf-fs-large: 12px;
+
+  /* Геометрия (п. 17.2). */
+  --vf-row-h: 24px;
+  --vf-btn-h: 26px;
+  --vf-btn-w: 26px;
+  --vf-input-h: 24px;
+  --vf-toolbar-h: 32px;
+  --vf-statusbar-h: 22px;
+  --vf-border-w: 1px;
+  --vf-radius: 3px;
+  --vf-radius-lg: 4px;
+  --vf-icon: 14px;
+
+  --vf-mediabin-w: 220px;
+  --vf-inspector-w: 240px;
+  --vf-track-head-w: 128px;
+  --vf-lane-video-h: 72px;
+  --vf-lane-audio-h: 60px;
+  --vf-lane-min-h: 30px;
+  --vf-timeline-h: 300px;
+
+  --vf-playhead-w: 1px;
+  --vf-snap-px: 7px;
+
+  /* Переопределяются темами ниже. */
+  --vf-bg: #202124;
+  --vf-panel: #252628;
+  --vf-toolbar: #2C2E30;
+  --vf-border: #3B3D41;
+  --vf-text: #E1E4E8;
+  --vf-text-2: #A0A7B0;
+  --vf-accent: #2786BE;
+  --vf-accent-soft: rgba(39, 134, 190, 0.22);
+  --vf-playhead: #FF7066;
+  --vf-input-bg: #1B1C1E;
+  --vf-hover: rgba(255, 255, 255, 0.06);
+  --vf-active: rgba(255, 255, 255, 0.1);
+  --vf-sunken: #1B1C1E;
+  --vf-shadow-menu: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --vf-selection-ring: #2786BE;
+  --vf-warn: #E0A230;
+  --vf-danger: #D94D48;
+  --vf-lane-video: #2A2C2F;
+  --vf-lane-audio: #27292C;
+  --vf-lane-empty: #232527;
+  --vf-ruler-bg: #26282B;
+  --vf-wave: #58C4A8;
+  --vf-wave-music: #B98CE0;
+  --vf-region: #3B82F6;
+  --vf-filmstrip-bg: #33363A;
+  --vf-scroll-thumb: #555960;
+  --vf-scroll-thumb-hover: #707680;
+  --vf-monitor-bg: #000000;
+}
+.vf-editor[data-vf-theme="dark"] {
+  --vf-bg: #202124;
+  --vf-panel: #252628;
+  --vf-toolbar: #2C2E30;
+  --vf-border: #3B3D41;
+  --vf-text: #E1E4E8;
+  --vf-text-2: #A0A7B0;
+  --vf-accent-soft: rgba(39, 134, 190, 0.22);
+  --vf-playhead: #FF7066;
+  --vf-input-bg: #1B1C1E;
+  --vf-hover: rgba(255, 255, 255, 0.06);
+  --vf-active: rgba(255, 255, 255, 0.1);
+  --vf-sunken: #1B1C1E;
+  --vf-shadow-menu: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --vf-lane-video: #2A2C2F;
+  --vf-lane-audio: #27292C;
+  --vf-lane-empty: #232527;
+  --vf-ruler-bg: #26282B;
+  --vf-filmstrip-bg: #33363A;
+  --vf-scroll-thumb: #555960;
+  --vf-scroll-thumb-hover: #707680;
+  --vf-monitor-bg: #000000;
+}
+.vf-editor[data-vf-theme="light"] {
+  --vf-bg: #F3F4F5;
+  --vf-panel: #FFFFFF;
+  --vf-toolbar: #F5F6F7;
+  --vf-border: #D8DCE2;
+  --vf-text: #20252B;
+  --vf-text-2: #687586;
+  --vf-accent-soft: rgba(39, 134, 190, 0.16);
+  --vf-playhead: #D94D48;
+  --vf-input-bg: #FFFFFF;
+  --vf-hover: rgba(32, 37, 43, 0.06);
+  --vf-active: rgba(32, 37, 43, 0.1);
+  --vf-sunken: #ECEEF0;
+  --vf-shadow-menu: 0 2px 8px rgba(32, 37, 43, 0.18);
+  --vf-lane-video: #F1F3F5;
+  --vf-lane-audio: #ECEFF2;
+  --vf-lane-empty: #F5F6F8;
+  --vf-ruler-bg: #ECEEF1;
+  --vf-filmstrip-bg: #DCE0E5;
+  --vf-scroll-thumb: #C4CAD1;
+  --vf-scroll-thumb-hover: #AEB6BF;
+  --vf-monitor-bg: #E7E9EC;
+}
+
+/* Базовая типографика редактора. */
+.vf-editor, .vf-editor * {
+  box-sizing: border-box;
+}
+.vf-editor {
+  font-family: var(--vf-font);
+  font-size: var(--vf-fs-main);
+  line-height: 1.35;
+  color: var(--vf-text);
+  background: var(--vf-bg);
+}
+.vf-editor button, .vf-editor input, .vf-editor select {
+  font-family: inherit;
+  font-size: var(--vf-fs-main);
+  color: inherit;
+}

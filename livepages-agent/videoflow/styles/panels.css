@@ -1,0 +1,439 @@
+/* VideoFlow — медиатека, инспектор, монитор. */
+
+/* ─── Медиатека / Регионы ─── */
+.vf-editor .vf-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.vf-editor .vf-panel-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--vf-border);
+}
+.vf-editor .vf-panel-toolbar .vf-search {
+  flex: 1;
+  height: 20px;
+  font-size: var(--vf-fs-aux);
+}
+.vf-editor .vf-empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 12px;
+  color: var(--vf-text-2);
+  text-align: center;
+}
+.vf-editor .vf-empty-state .vf-icon-wrap {
+  opacity: 0.55;
+}
+.vf-editor .vf-empty-state .vf-empty-title {
+  color: var(--vf-text);
+}
+.vf-editor .vf-empty-state .vf-empty-hint {
+  font-size: var(--vf-fs-aux);
+  max-width: 180px;
+}
+
+/* Список источников / регионов. */
+.vf-editor .vf-list {
+  display: flex;
+  flex-direction: column;
+}
+.vf-editor .vf-list-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  /* Карточка перетаскивается целиком: текст не выделяется мышью (п. 4.1). */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vf-editor .vf-list-item:hover {
+  background: var(--vf-hover);
+}
+.vf-editor .vf-list-item.vf-selected {
+  background: var(--vf-accent-soft);
+}
+.vf-editor .vf-list-item .vf-list-icon {
+  color: var(--vf-text-2);
+  display: inline-flex;
+}
+.vf-editor .vf-list-item .vf-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vf-editor .vf-list-item .vf-list-info {
+  color: var(--vf-text-2);
+  font-family: var(--vf-font-mono);
+  font-size: var(--vf-fs-aux);
+  flex: none;
+}
+.vf-editor .vf-color-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--vf-border);
+}
+
+/* ─── Инспектор ─── */
+.vf-editor .vf-inspector-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  background: var(--vf-toolbar);
+  border-bottom: 1px solid var(--vf-border);
+}
+.vf-editor .vf-inspector-head .vf-inspector-title {
+  flex: 1;
+}
+.vf-editor .vf-inspector-view {
+  padding: 6px 0;
+}
+.vf-editor .vf-insp-section {
+  padding: 4px 8px 2px;
+  color: var(--vf-text-2);
+  font-size: var(--vf-fs-aux);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border-top: 1px solid var(--vf-border);
+  margin-top: 4px;
+}
+.vf-editor .vf-insp-section:first-child {
+  border-top: none;
+  margin-top: 0;
+}
+.vf-editor .vf-insp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 1px 8px;
+}
+.vf-editor .vf-insp-row .vf-insp-label {
+  flex: none;
+  width: 92px;
+  color: var(--vf-text-2);
+}
+.vf-editor .vf-insp-row .vf-insp-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vf-editor .vf-insp-row .vf-insp-value.vf-mono {
+  text-align: right;
+}
+/* Движок громкости клипа (FIX-4): ползунок занимает середину строки. */
+.vf-editor .vf-insp-row.vf-insp-gain .vf-insp-slider {
+  flex: 1;
+  min-width: 0;
+}
+.vf-editor .vf-insp-row.vf-insp-gain .vf-insp-value {
+  flex: none;
+  width: 46px;
+}
+
+/* ─── Монитор ─── */
+.vf-editor .vf-monitor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vf-sunken);
+  position: relative;
+  overflow: hidden;
+}
+.vf-editor .vf-monitor-stage {
+  position: relative;
+  background: var(--vf-monitor-bg);
+  border: 1px solid var(--vf-border);
+  max-width: 100%;
+  max-height: 100%;
+}
+.vf-editor .vf-monitor-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--vf-monitor-bg);
+}
+.vf-editor .vf-monitor-modes {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  background: rgba(26, 26, 26, 0.72);
+  border: 1px solid var(--vf-border);
+  border-radius: 4px;
+  padding: 2px;
+}
+.vf-editor .vf-monitor-mode-btn {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 3px 8px;
+  background: transparent;
+  color: #b8b8b8;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.vf-editor .vf-monitor-mode-btn:hover {
+  color: #ffffff;
+}
+.vf-editor .vf-monitor-mode-btn[aria-pressed='true'] {
+  background: var(--vf-accent, #3268a8);
+  color: #ffffff;
+}
+/* Полноэкранный просмотр монитора (PLAY-04). */
+.vf-editor .vf-monitor-stage:fullscreen,
+.vf-editor .vf-monitor-stage:-webkit-full-screen {
+  max-width: none;
+  border: 0;
+  background: var(--vf-monitor-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vf-editor .vf-monitor-stage:fullscreen .vf-monitor-canvas,
+.vf-editor .vf-monitor-stage:-webkit-full-screen .vf-monitor-canvas {
+  width: auto;
+  height: auto;
+  max-width: 100vw;
+  max-height: 100vh;
+}
+.vf-editor .vf-monitor-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8A919B;
+  font-size: var(--vf-fs-large);
+  pointer-events: none;
+}
+.vf-editor .vf-monitor-timecode {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-family: var(--vf-font-mono);
+  font-size: var(--vf-fs-aux);
+  color: #C9CDD3;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 0 4px;
+  border-radius: var(--vf-radius);
+  pointer-events: none;
+}
+
+/* Редактируемые поля инспектора (TL-04). */
+.vf-editor .vf-insp-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  font-size: var(--vf-fs-aux);
+}
+
+.vf-editor .vf-insp-color {
+  width: 42px;
+  height: 18px;
+  border-radius: 3px;
+  border: 1px solid var(--vf-border);
+  cursor: pointer;
+  padding: 0;
+}
+
+/* Быстрые значения (FX-02): скорость, поворот, вписывание, отражение. */
+.vf-editor .vf-insp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.vf-editor .vf-insp-chip {
+  height: 20px;
+  padding: 0 6px;
+  font-size: var(--vf-fs-aux);
+  border: 1px solid var(--vf-border);
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.vf-editor .vf-insp-chip.vf-active {
+  background: var(--vf-accent-soft);
+  border-color: var(--vf-accent);
+}
+
+.vf-editor .vf-speed-hint-row {
+  min-height: 18px;
+}
+.vf-editor .vf-speed-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--vf-text-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: help;
+}
+.vf-editor .vf-speed-hint:hover,
+.vf-editor .vf-speed-hint:focus-visible {
+  color: var(--vf-accent);
+  background: var(--vf-accent-soft);
+  border-color: var(--vf-border);
+  outline: none;
+}
+
+/* Область размытия на мониторе (FX-04, п. 13.3). */
+.vf-editor .vf-blur-rect {
+  position: absolute;
+  border: 1px dashed var(--vf-accent, #3268a8);
+  background: rgba(50, 104, 168, 0.12);
+  cursor: move;
+  z-index: 3;
+}
+
+.vf-editor .vf-blur-rect[hidden] {
+  display: none;
+}
+
+.vf-editor .vf-blur-handle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--vf-accent, #3268a8);
+  border: 1px solid #ffffff;
+  z-index: 4;
+}
+
+.vf-editor .vf-blur-handle.vf-blur-nw { left: -5px; top: -5px; cursor: nwse-resize; }
+.vf-editor .vf-blur-handle.vf-blur-ne { right: -5px; top: -5px; cursor: nesw-resize; }
+.vf-editor .vf-blur-handle.vf-blur-se { right: -5px; bottom: -5px; cursor: nwse-resize; }
+.vf-editor .vf-blur-handle.vf-blur-sw { left: -5px; bottom: -5px; cursor: nesw-resize; }
+
+/* MEDIA-01: зона сброса файлов в медиатеку */
+.vf-editor .vf-media-drop.vf-drag-over {
+  outline: 2px dashed var(--vf-accent);
+  outline-offset: -2px;
+}
+
+/* MEDIA-02: миниатюры медиатеки и их состояния */
+.vf-editor .vf-thumb {
+  width: 36px;
+  height: 20px;
+  flex: 0 0 auto;
+  background: var(--vf-bg-inset, #1b1b21);
+  border: 1px solid var(--vf-border);
+  border-radius: 2px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vf-editor .vf-thumb-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.vf-editor .vf-thumb-loading {
+  opacity: 0.55;
+}
+.vf-editor .vf-thumb-unavailable {
+  border-style: dashed;
+  opacity: 0.55;
+}
+.vf-editor .vf-thumb-ok {
+  opacity: 1;
+}
+
+/* MEDIA-04: offline-состояние и предпросмотр источника (п. 4.4, 26.4). */
+.vf-editor .vf-offline {
+  opacity: 0.72;
+}
+.vf-editor .vf-offline-badge {
+  flex: none;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(230, 90, 90, 0.6);
+  color: #E88;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.vf-editor .vf-media-preview {
+  flex: none;
+  margin: 8px 6px 6px;
+  padding: 8px;
+  border: 1px solid var(--vf-border);
+  border-radius: 6px;
+  background: var(--vf-surface);
+}
+.vf-editor .vf-preview-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vf-editor .vf-preview-meta {
+  margin-top: 2px;
+  color: var(--vf-text-muted, #9AB);
+  font-size: 11px;
+}
+.vf-editor .vf-preview-status {
+  margin-top: 4px;
+  font-size: 11px;
+}
+.vf-editor .vf-preview-status.vf-ok {
+  color: var(--vf-ok, #58C4A8);
+}
+.vf-editor .vf-preview-status.vf-offline {
+  color: #E88;
+}
+.vf-editor .vf-preview-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.vf-editor .vf-preview-warn {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(230, 160, 60, 0.55);
+  border-radius: 6px;
+  color: #ECB;
+  font-size: 11px;
+}
+.vf-editor .vf-preview-warn .vf-btn {
+  margin: 6px 6px 0 0;
+}
+.vf-editor .vf-clip-offline .vf-clip-name::after {
+  content: ' ⚠';
+}

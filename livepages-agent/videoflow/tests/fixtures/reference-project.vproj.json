@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "id": "project_reference",
+  "name": "Эталонный проект",
+  "settings": {
+    "canvas": {
+      "width": 1920,
+      "height": 1080
+    },
+    "frameRate": {
+      "num": 30,
+      "den": 1
+    },
+    "sampleRate": 48000,
+    "background": "#000000",
+    "ext": {},
+    "autosaveIntervalMs": 15000
+  },
+  "assets": [
+    {
+      "id": "asset_video",
+      "kind": "video",
+      "name": "example.mp4",
+      "source": {
+        "type": "local",
+        "path": "C:/Media/example.mp4",
+        "ext": {}
+      },
+      "streams": [
+        {
+          "id": "stream_video_0",
+          "index": 0,
+          "type": "video",
+          "ext": {},
+          "codec": "h264",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": {
+            "num": 30,
+            "den": 1
+          }
+        },
+        {
+          "id": "stream_audio_1",
+          "index": 1,
+          "type": "audio",
+          "ext": {},
+          "codec": "aac",
+          "sampleRate": 48000,
+          "channels": 2
+        }
+      ],
+      "metadata": {},
+      "ext": {},
+      "duration": 120.5
+    },
+    {
+      "id": "asset_music",
+      "kind": "audio",
+      "name": "music.mp3",
+      "source": {
+        "type": "local",
+        "path": "C:/Media/music.mp3",
+        "ext": {}
+      },
+      "streams": [
+        {
+          "id": "stream_audio_0",
+          "index": 0,
+          "type": "audio",
+          "ext": {},
+          "codec": "mp3",
+          "sampleRate": 44100,
+          "channels": 2
+        }
+      ],
+      "metadata": {},
+      "ext": {},
+      "duration": 30
+    },
+    {
+      "id": "asset_image",
+      "kind": "image",
+      "name": "title.png",
+      "source": {
+        "type": "local",
+        "path": "C:/Media/title.png",
+        "ext": {}
+      },
+      "streams": [],
+      "metadata": {},
+      "ext": {},
+      "duration": 0
+    }
+  ],
+  "tracks": [
+    {
+      "id": "track_v1",
+      "type": "video",
+      "name": "V1",
+      "order": 0,
+      "enabled": true,
+      "locked": false,
+      "clips": [
+        {
+          "id": "clip_av",
+          "kind": "video",
+          "assetId": "asset_video",
+          "streamId": "stream_video_0",
+          "timelineStart": 0,
+          "speed": 1,
+          "enabled": true,
+          "effects": [
+            {
+              "id": "fx_blur",
+              "type": "blur",
+              "version": 1,
+              "enabled": true,
+              "start": 1,
+              "end": 3,
+              "params": {
+                "radius": 5
+              },
+              "ext": {}
+            }
+          ],
+          "ext": {},
+          "sourceIn": 5,
+          "sourceOut": 10,
+          "video": {
+            "fit": "contain",
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "fadeIn": {
+              "duration": 0,
+              "color": "#000000"
+            },
+            "fadeOut": {
+              "duration": 0,
+              "color": "#000000"
+            },
+            "ext": {}
+          }
+        },
+        {
+          "id": "clip_bv",
+          "kind": "video",
+          "assetId": "asset_video",
+          "streamId": "stream_video_0",
+          "timelineStart": 4,
+          "speed": 1,
+          "enabled": true,
+          "effects": [],
+          "ext": {},
+          "sourceIn": 30,
+          "sourceOut": 33,
+          "video": {
+            "fit": "contain",
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "fadeIn": {
+              "duration": 0.5,
+              "color": "#000000"
+            },
+            "fadeOut": {
+              "duration": 0,
+              "color": "#000000"
+            },
+            "ext": {}
+          }
+        },
+        {
+          "id": "clip_iv",
+          "kind": "image",
+          "assetId": "asset_image",
+          "streamId": null,
+          "timelineStart": 8,
+          "speed": 1,
+          "enabled": true,
+          "effects": [],
+          "ext": {},
+          "sourceIn": 0,
+          "sourceOut": 3,
+          "video": {
+            "fit": "cover",
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "fadeIn": {
+              "duration": 0,
+              "color": "#000000"
+            },
+            "fadeOut": {
+              "duration": 0,
+              "color": "#000000"
+            },
+            "ext": {}
+          }
+        }
+      ],
+      "ext": {}
+    },
+    {
+      "id": "track_v2",
+      "type": "video",
+      "name": "V2",
+      "order": 1,
+      "enabled": true,
+      "locked": false,
+      "clips": [
+        {
+          "id": "clip_cv",
+          "kind": "video",
+          "assetId": "asset_video",
+          "streamId": "stream_video_0",
+          "timelineStart": 1,
+          "speed": 1,
+          "enabled": true,
+          "effects": [],
+          "ext": {},
+          "sourceIn": 60,
+          "sourceOut": 62,
+          "video": {
+            "fit": "contain",
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "fadeIn": {
+              "duration": 0,
+              "color": "#000000"
+            },
+            "fadeOut": {
+              "duration": 0,
+              "color": "#000000"
+            },
+            "ext": {}
+          }
+        }
+      ],
+      "ext": {}
+    },
+    {
+      "id": "track_a1",
+      "type": "audio",
+      "name": "A1",
+      "order": 0,
+      "enabled": true,
+      "locked": false,
+      "clips": [
+        {
+          "id": "clip_aa",
+          "kind": "audio",
+          "assetId": "asset_video",
+          "streamId": "stream_audio_1",
+          "timelineStart": 0,
+          "speed": 1,
+          "enabled": true,
+          "effects": [],
+          "ext": {},
+          "sourceIn": 5,
+          "sourceOut": 10,
+          "audio": {
+            "gain": 1,
+            "muted": false,
+            "fadeIn": 0,
+            "fadeOut": 0,
+            "envelope": [],
+            "ext": {}
+          }
+        },
+        {
+          "id": "clip_ba",
+          "kind": "audio",
+          "assetId": "asset_video",
+          "streamId": "stream_audio_1",
+          "timelineStart": 4,
+          "speed": 1,
+          "enabled": true,
+          "effects": [],
+          "ext": {},
+          "sourceIn": 30,
+          "sourceOut": 33,
+          "audio": {
+            "gain": 0.9,
+            "muted": false,
+            "fadeIn": 0,
+            "fadeOut": 1,
+            "envelope": [],
+            "ext": {}
+          }
+        }
+      ],
+      "ext": {},
+      "gain": 1,
+      "muted": false
+    },
+    {
+      "id": "track_a2",
+      "type": "audio",
+      "name": "A2",
+      "order": 1,
+      "enabled": true,
+      "locked": false,
+      "clips": [
+        {
+          "id": "clip_m",
+          "kind": "audio",
+          "assetId": "asset_music",
+          "streamId": "stream_audio_0",
+          "timelineStart": 0,
+          "speed": 1,
+          "enabled": true,
+          "effects": [],
+          "ext": {},
+          "sourceIn": 0,
+          "sourceOut": 12,
+          "audio": {
+            "gain": 0.8,
+            "muted": false,
+            "fadeIn": 0.5,
+            "fadeOut": 0,
+            "envelope": [
+              {
+                "time": 0,
+                "value": 0.5
+              },
+              {
+                "time": 5,
+                "value": 1
+              },
+              {
+                "time": 12,
+                "value": 0.8
+              }
+            ],
+            "ext": {}
+          }
+        }
+      ],
+      "ext": {},
+      "gain": 1,
+      "muted": false
+    }
+  ],
+  "links": [
+    {
+      "id": "link_av_aa",
+      "clipIds": [
+        "clip_av",
+        "clip_aa"
+      ],
+      "ext": {}
+    },
+    {
+      "id": "link_bv_ba",
+      "clipIds": [
+        "clip_bv",
+        "clip_ba"
+      ],
+      "ext": {}
+    }
+  ],
+  "transitions": [
+    {
+      "id": "transition_av_bv",
+      "trackId": "track_v1",
+      "leftClipId": "clip_av",
+      "rightClipId": "clip_bv",
+      "type": "dissolve",
+      "duration": 1,
+      "direction": "left",
+      "audioCrossfade": true,
+      "ext": {}
+    }
+  ],
+  "regions": [
+    {
+      "id": "region_intro",
+      "name": "Вступление",
+      "color": "#3B82F6",
+      "start": 2,
+      "end": 6,
+      "ext": {}
+    },
+    {
+      "id": "region_outro",
+      "name": "Финал",
+      "color": "#22C55E",
+      "start": 8,
+      "end": 11,
+      "ext": {}
+    }
+  ],
+  "export": {
+    "preset": "webm_vp9_opus",
+    "ext": {}
+  },
+  "ext": {}
+}

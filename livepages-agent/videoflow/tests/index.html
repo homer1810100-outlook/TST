@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VideoFlow — автотесты (CORE-04)</title>
+  <style>
+    /* Тестовая страница: стили изолированы префиксом .vf-tests и не относятся к .vf-editor */
+    body.vf-tests { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #14161c; color: #e8eaf0; }
+    .vf-tests-header { padding: 16px 20px; border-bottom: 1px solid #2a2e38; }
+    .vf-tests-header h1 { margin: 0 0 4px; font-size: 18px; }
+    .vf-tests-header p { margin: 0; color: #9aa1ae; font-size: 13px; }
+    .vf-tests-summary { padding: 12px 20px; font-size: 16px; font-weight: 600; }
+    .vf-tests-summary.vf-tests-pass { color: #4ade80; }
+    .vf-tests-summary.vf-tests-fail { color: #f87171; }
+    .vf-tests-suite { padding: 8px 20px 4px; color: #9aa1ae; text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; }
+    .vf-tests-list { list-style: none; margin: 0; padding: 0 20px 20px; }
+    .vf-tests-list li { padding: 3px 0; border-bottom: 1px solid #1e222b; font-size: 13px; }
+    .vf-tests-list li::before { content: "ok  "; color: #4ade80; font-family: ui-monospace, monospace; }
+    .vf-tests-list li.vf-tests-failed::before { content: "FAIL"; color: #f87171; }
+  </style>
+</head>
+<body class="vf-tests">
+  <div class="vf-tests-header">
+    <h1>VideoFlow — автотесты ядра</h1>
+    <p>Независимая страница тестов (п. 4.3 контракта). Запуск: python tools/serve.py:8080 → http://localhost:8080/tests/index.html</p>
+  </div>
+  <div id="vf-tests-summary" class="vf-tests-summary">Запуск тестов…</div>
+  <div id="vf-tests-results"></div>
+  <script type="module" src="browser-tests.js"></script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+/* VideoFlow — диалоги и контекстные меню. */
+
+/* ─── Модальный слой (внутри корня редактора — изоляция от хоста) ─── */
+.vf-editor .vf-modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 300;
+}
+.vf-editor .vf-dialog {
+  width: 400px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  background: var(--vf-panel);
+  border: 1px solid var(--vf-border);
+  border-radius: var(--vf-radius-lg);
+  box-shadow: var(--vf-shadow-menu);
+  display: flex;
+  flex-direction: column;
+}
+.vf-editor .vf-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--vf-border);
+  background: var(--vf-toolbar);
+}
+.vf-editor .vf-dialog-head .vf-dialog-title {
+  flex: 1;
+  font-size: var(--vf-fs-large);
+}
+.vf-editor .vf-dialog-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vf-editor .vf-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--vf-border);
+}
+.vf-editor .vf-dialog .vf-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vf-editor .vf-dialog .vf-form-row .vf-form-label {
+  flex: none;
+  width: 120px;
+  color: var(--vf-text-2);
+}
+.vf-editor .vf-dialog .vf-form-row .vf-input {
+  flex: 1;
+}
+.vf-editor .vf-dialog-note {
+  color: var(--vf-text-2);
+  font-size: var(--vf-fs-aux);
+  line-height: 1.5;
+}
+.vf-editor .vf-sample-badge {
+  flex: none;
+  color: var(--vf-warn);
+  border: 1px solid var(--vf-warn);
+  border-radius: var(--vf-radius);
+  font-size: var(--vf-fs-aux);
+  padding: 0 4px;
+  line-height: 14px;
+}
+
+/* ─── Контекстное меню ─── */
+.vf-editor .vf-context-menu {
+  position: absolute;
+  min-width: 190px;
+  padding: 3px 0;
+  background: var(--vf-panel);
+  border: 1px solid var(--vf-border);
+  border-radius: var(--vf-radius-lg);
+  box-shadow: var(--vf-shadow-menu);
+  z-index: 400;
+}
+.vf-editor .vf-context-menu .vf-menu-item .vf-menu-shortcut {
+  color: var(--vf-text-2);
+  font-size: var(--vf-fs-aux);
+}
+.vf-editor .vf-context-menu .vf-menu-item .vf-menu-reason {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--vf-text-2);
+  font-size: var(--vf-fs-aux);
+}
+
+/* Палитра цветов региона (TL-04). */
+.vf-editor .vf-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 32px);
+  gap: 8px;
+  padding: 4px;
+}
+
+.vf-editor .vf-color-btn {
+  width: 32px;
+  height: 24px;
+  border-radius: var(--vf-radius-sm, 4px);
+  border: 1px solid var(--vf-border);
+  cursor: pointer;
+}
+
+.vf-editor .vf-color-btn.vf-active {
+  outline: 2px solid var(--vf-text);
+  outline-offset: 1px;
+}
+
+/* ── Пикер импорта (DEC-112): список каталогов агента в системе vf-dialog ── */
+.vf-editor .vf-import-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 240px;
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--vf-border, #ffffff22);
+  border-radius: 6px;
+  padding: 4px;
+}
+.vf-editor .vf-import-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.vf-editor .vf-import-row:hover:not(:disabled) { background: var(--vf-hover, #ffffff14); }
+.vf-editor .vf-import-row.vf-selected {
+  background: #2b6cb833;
+  outline: 1px solid var(--vf-accent, #4aa3ff);
+}
+.vf-editor .vf-import-row.vf-muted { opacity: .45; cursor: default; }
+.vf-editor .vf-import-row:disabled { opacity: .4; cursor: default; }
+.vf-editor .vf-import-row .vf-import-kind { font-size: 11px; opacity: .65; white-space: nowrap; }
