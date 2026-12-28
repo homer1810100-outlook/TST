@@ -384,7 +384,15 @@ def _find_espeak_data_dir(base: Path, prefer_in=None):
             near = [p for p in hits if prefer_in in p.parents or p.parent == prefer_in]
             if near:
                 hits = near
-        return min(hits, key=lambda p: (len(p.parts), str(p)))
+
+        def _score(p):
+            # Prefer full Piper-pack data (all espeak voices) over trimmed
+            # ones (e.g. Kokoro ships a reduced espeak-ng-data).
+            pack_name = p.parts[-3] if len(p.parts) >= 3 else ""
+            piperish = any(m in pack_name for m in ("piper", "vits", "tts-"))
+            return (0 if piperish else 1, len(p.parts), str(p))
+
+        return min(hits, key=_score)
     try:
         import piper_tts
 
@@ -435,6 +443,91 @@ def _generate_tokens_from_piper_json(model: Path):
     return out
 
 
+def _read_varint(data: bytes, pos: int):
+    result = 0
+    shift = 0
+    while pos < len(data):
+        byte = data[pos]
+        pos += 1
+        result |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return result, pos
+        shift += 7
+    raise ValueError("truncated varint")
+
+
+def _encode_varint(value: int) -> bytes:
+    out = bytearray()
+    while True:
+        byte = value & 0x7F
+        value >>= 7
+        if value:
+            out.append(byte | 0x80)
+        else:
+            out.append(byte)
+            return bytes(out)
+
+
+def _read_metadata_props(data: bytes):
+    """Parse ModelProto.metadata_props (field 14) from raw protobuf bytes.
+    Pure wire-format walk — no onnx library needed, nothing is rewritten."""
+    props = {}
+    pos = 0
+    while pos < len(data):
+        tag, pos = _read_varint(data, pos)
+        field, wire = tag >> 3, tag & 7
+        if wire == 0:
+            _v, pos = _read_varint(data, pos)
+            continue
+        if wire == 1:
+            pos += 8
+            continue
+        if wire == 5:
+            pos += 4
+            continue
+        if wire != 2:
+            break
+        length, pos = _read_varint(data, pos)
+        chunk = data[pos:pos + length]
+        pos += length
+        if field != 14:
+            continue
+        # StringStringEntryProto { string key = 1; string value = 2; }
+        key = value = ""
+        inner = 0
+        while inner < len(chunk):
+            itag, inner = _read_varint(chunk, inner)
+            ifield, iwire = itag >> 3, itag & 7
+            if iwire != 2:
+                break
+            ilen, inner = _read_varint(chunk, inner)
+            text = chunk[inner:inner + ilen].decode("utf-8", errors="replace")
+            inner += ilen
+            if ifield == 1:
+                key = text
+            elif ifield == 2:
+                value = text
+        if key:
+            props[key] = value
+    return props
+
+
+def _append_metadata_props(data: bytes, additions) -> bytes:
+    """Append missing metadata_props entries. Repeated fields may appear
+    anywhere in a protobuf message, so appending at EOF is valid and
+    leaves the graph/IR/opset bytes completely untouched."""
+    out = bytearray(data)
+    for key, value in additions.items():
+        if not value:
+            continue
+        entry = b""
+        for sub_field, text in ((1, key), (2, value)):
+            raw = text.encode("utf-8")
+            entry += _encode_varint((sub_field << 3) | 2) + _encode_varint(len(raw)) + raw
+        out += _encode_varint((14 << 3) | 2) + _encode_varint(len(entry)) + entry
+    return bytes(out)
+
+
 def _ensure_sherpa_vits_metadata(model: Path):
     """Raw Hugging Face Piper .onnx files lack the custom metadata keys
     sherpa-onnx requires at load (sample_rate, n_speakers, language,
@@ -442,25 +535,21 @@ def _ensure_sherpa_vits_metadata(model: Path):
     process. Catalog sherpa archives have these injected by their
     converter; for hand-dropped voices, write a patched sibling copy
     (`<name>.sherpa.onnx`) with the missing keys taken from the Piper
-    .onnx.json config. The original file is left untouched.
+    .onnx.json config. The original file is left untouched, and the
+    graph itself is never re-serialized (metadata entries are appended
+    to the protobuf stream), so IR/opset versions stay as shipped.
     Returns the path sherpa should load (patched copy or original).
     """
     patched = model.with_name(model.stem + ".sherpa.onnx")
-    if patched.is_file():
-        return patched
     config_path = model.with_name(model.name + ".json")
     if not config_path.is_file():
         return model
     try:
         import json as _json
 
-        import onnx
-    except Exception:  # noqa: BLE001 - onnx wheel is in requirements
-        return model
-    try:
         piper_cfg = _json.loads(config_path.read_text(encoding="utf-8"))
-        proto = onnx.load(str(model))
-        existing = {p.key: p.value for p in proto.metadata_props}
+        raw = model.read_bytes()
+        existing = _read_metadata_props(raw)
     except Exception:  # noqa: BLE001 - let sherpa report the real problem
         return model
 
@@ -468,37 +557,35 @@ def _ensure_sherpa_vits_metadata(model: Path):
     if isinstance(language, dict):
         language = language.get("code") or ""
     speakers = piper_cfg.get("speakers") or {}
-    additions = {
+    wanted = {
         "sample_rate": str(piper_cfg.get("sample_rate") or ""),
         "n_speakers": str(piper_cfg.get("num_speakers") or len(speakers) or 1),
         "language": str(language),
         "comment": "piper",
     }
-    changed = False
-    for key, value in additions.items():
-        if key not in existing and value:
-            prop = proto.metadata_props.add()
-            prop.key = key
-            prop.value = value
-            changed = True
-    if not changed:
-        return model
+    missing = {k: v for k, v in wanted.items() if v and not existing.get(k)}
+    if not missing:
+        return patched if patched.is_file() else model
     try:
-        onnx.save(proto, str(patched))
-    except Exception:  # noqa: BLE001
+        patched.write_bytes(_append_metadata_props(raw, missing))
+    except OSError:
         return model
     print(f"[sherpa] patched VITS metadata for {model.name} -> {patched.name} "
-          f"(added: {', '.join(k for k in additions if k not in existing)})", flush=True)
+          f"(added: {', '.join(missing)})", flush=True)
     return patched
 
 
 def _tts_vits_paths(base: Path):
-    patched = _find(base, ["*.sherpa.onnx"])
-    model = patched or _find(base, ["*.onnx"])
+    # Always start from the original model file: _ensure_... decides
+    # whether the existing patched sibling is still valid or must be
+    # regenerated (a stale patch from an older buggy build must not win).
+    originals = [p for p in base.rglob("*.onnx")
+                 if p.is_file() and not p.name.endswith(".sherpa.onnx")]
+    model = min(originals, key=lambda p: (len(p.parts), str(p))) if originals else None
     tokens = _find(base, ["tokens.txt"])
     if tokens is None and model is not None:
         tokens = _generate_tokens_from_piper_json(model)
-    if model is not None and not model.name.endswith(".sherpa.onnx"):
+    if model is not None:
         model = _ensure_sherpa_vits_metadata(model)
     lexicon = _find(base, ["lexicon*.txt"])
     espeak_dir = _find_espeak_data_dir(base, prefer_in=model.parent if model else None)

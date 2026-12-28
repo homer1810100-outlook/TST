@@ -7,9 +7,6 @@
 # packs from the k2-fsa releases — which ship espeak-ng-data — cannot
 # phonemize raw text on 2.x without a lexicon/phoneme_codepoints input.
 sherpa-onnx==1.13.8
-# Used to inject sherpa-required metadata (sample_rate/n_speakers/language/
-# comment) into hand-dropped Hugging Face Piper .onnx files.
-onnx
 # Static ffmpeg binary for decoding uploaded audio files on any platform.
 imageio-ffmpeg
 # Provides a bundled espeak-ng-data fallback for hand-dropped Piper voices
