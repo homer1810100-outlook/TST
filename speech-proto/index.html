@@ -18,6 +18,7 @@
   <div class="status-pills">
     <span class="pill" id="pill-tts">TTS: …</span>
     <span class="pill" id="pill-stt">STT: …</span>
+    <span class="pill" id="pill-engine">sherpa: …</span>
     <span class="pill mono" id="pill-health">server: …</span>
   </div>
 </header>
@@ -29,6 +30,29 @@
       <h2>1–2 · Текст → речь</h2>
       <span class="hint" id="doc-stats">нет текста</span>
     </div>
+
+    <div class="row wrap engine-row">
+      <label class="field grow">
+        <span>Движок озвучки</span>
+        <select id="tts-engine">
+          <option value="browser">Браузерные голоса (быстро, качество системы)</option>
+          <option value="sherpa">Sherpa-ONNX · Piper/Kokoro (локальная модель)</option>
+        </select>
+      </label>
+      <label class="field grow2">
+        <span>Установленная модель TTS</span>
+        <select id="tts-model"><option value="">сначала установите языковой пакет ниже</option></select>
+      </label>
+      <label class="field narrow">
+        <span>Speaker ID (Kokoro)</span>
+        <input type="number" id="tts-sid" min="0" value="0">
+      </label>
+    </div>
+    <details class="models-details">
+      <summary>Языковые пакеты sherpa-onnx — установить на эту машину</summary>
+      <p class="note" id="engine-note">Проверяю движок на сервере…</p>
+      <div id="models-list"><p class="note">Загружаю каталог…</p></div>
+    </details>
 
     <div class="row wrap">
       <label class="field grow">
@@ -76,11 +100,13 @@
       <span class="hint" id="play-state">готово</span>
     </div>
     <div class="progress"><div id="progress-bar"></div></div>
+    <audio id="sherpa-audio" controls hidden></audio>
 
     <div class="row wrap small-actions">
       <button class="btn ghost" id="btn-rechunk">✂ Нарезать текст заново</button>
       <button class="btn ghost" id="btn-copy-doc">Копировать текст</button>
       <button class="btn ghost" id="btn-download-doc">Скачать .txt</button>
+      <button class="btn ghost" id="btn-render-wav" disabled>Скачать озвучку .wav (sherpa)</button>
       <button class="btn ghost danger-ghost" id="btn-clear-doc">Очистить</button>
     </div>
 
@@ -126,6 +152,31 @@
     </div>
     <label class="checkline"><input type="checkbox" id="auto-restart" checked> Не прерывать при паузах (continuous)</label>
     <label class="checkline"><input type="checkbox" id="append-to-doc"> Сразу дописывать распознанное в документ слева</label>
+
+    <div class="row wrap stt-engine-row">
+      <label class="field grow">
+        <span>Движок распознавания</span>
+        <select id="stt-engine">
+          <option value="browser">Браузер (Chrome SpeechRecognition)</option>
+          <option value="sherpa">Sherpa-ONNX · серверная модель</option>
+        </select>
+      </label>
+      <label class="field grow2">
+        <span>Установленная модель STT</span>
+        <select id="stt-model"><option value="">сначала установите языковой пакет слева</option></select>
+      </label>
+    </div>
+    <p class="note" id="stt-engine-note"></p>
+
+    <div class="audio-file-box">
+      <b>Расшифровать аудиофайл</b>
+      <span class="dz-sub">mp3 / wav / webm / m4a с телефона или рекордера — сервер (sherpa) превратит в текст</span>
+      <div class="row wrap small-actions">
+        <input type="file" id="audio-file" accept="audio/*,.wav,.mp3,.ogg,.webm,.m4a,.opus,.flac">
+        <button class="btn" id="btn-transcribe-file" disabled>Расшифровать</button>
+      </div>
+      <p class="note" id="transcribe-note"></p>
+    </div>
 
     <h3 class="subhead">Живой результат</h3>
     <div class="transcript" id="transcript" contenteditable="false">

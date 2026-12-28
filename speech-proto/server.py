@@ -23,12 +23,23 @@ import json
 import os
 import re
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+try:  # Optional engine: the server must still run without sherpa-onnx.
+    import sherpa_engine
+except Exception:  # noqa: BLE001
+    sherpa_engine = None
+
 ROOT = Path(__file__).resolve().parent
 MAX_BODY_BYTES = 8 * 1024 * 1024
+MAX_AUDIO_BODY_BYTES = 48 * 1024 * 1024
 MAX_CHUNK_CHARS = 200
+
+# Live STT sessions for the sherpa engine: session_id -> SttSession.
+_STT_SESSIONS = {}
+_STT_SESSIONS_LOCK = threading.Lock()
 
 LANGUAGES = [
     ("ru-RU", "Русский"),
@@ -245,9 +256,9 @@ class Handler(BaseHTTPRequestHandler):
     def _send_json(self, status, payload):
         self._send(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
 
-    def _read_json(self):
+    def _read_json(self, max_bytes=MAX_BODY_BYTES):
         length = int(self.headers.get("Content-Length") or 0)
-        if length <= 0 or length > MAX_BODY_BYTES:
+        if length <= 0 or length > max_bytes:
             raise ValueError("bad body size")
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
@@ -268,7 +279,22 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/styles.css":
             self._static("styles.css", "text/css; charset=utf-8")
         elif path == "/api/health":
-            self._send_json(200, {"ok": True, "service": "speech-proto"})
+            self._send_json(200, {
+                "ok": True, "service": "speech-proto",
+                "sherpa_available": bool(sherpa_engine and sherpa_engine.SHERPA_AVAILABLE),
+            })
+        elif path == "/api/engine":
+            if sherpa_engine is None:
+                self._send_json(503, {"error": "sherpa_engine module failed to load", "sherpa_available": False})
+            else:
+                self._send_json(200, sherpa_engine.engine_status())
+        elif path == "/api/models/install-status":
+            if sherpa_engine is None:
+                self._send_json(503, {"error": "sherpa_engine module failed to load"})
+            else:
+                from urllib.parse import urlparse, parse_qs
+                pack_id = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
+                self._send_json(200, sherpa_engine.install_status(pack_id or None))
         elif path == "/api/languages":
             self._send_json(200, [{"code": c, "label": l} for c, l in LANGUAGES])
         else:
@@ -277,7 +303,98 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         try:
-            if path == "/api/parse":
+            if path == "/api/models/install":
+                if sherpa_engine is None:
+                    self._send_json(503, {"error": "sherpa_engine module failed to load"})
+                    return
+                data = self._read_json()
+                try:
+                    state = sherpa_engine.install_pack_async(str(data.get("id") or ""))
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                self._send_json(200, {"state": state})
+            elif path == "/api/tts":
+                if sherpa_engine is None:
+                    self._send_json(503, {"error": "sherpa_engine module failed to load"})
+                    return
+                data = self._read_json()
+                text = str(data.get("text") or "").strip()
+                if not text:
+                    raise ValueError("empty text")
+                samples, rate = sherpa_engine.synthesize(
+                    str(data.get("model_id") or ""), text,
+                    sid=data.get("sid") or 0, speed=data.get("speed") or 1.0)
+                if not samples:
+                    raise RuntimeError("sherpa-onnx produced no audio")
+                self._send(200, sherpa_engine.samples_to_wav_bytes(samples, rate), "audio/wav")
+            elif path == "/api/tts-full":
+                if sherpa_engine is None:
+                    self._send_json(503, {"error": "sherpa_engine module failed to load"})
+                    return
+                data = self._read_json()
+                texts = [str(t).strip() for t in (data.get("chunks") or []) if str(t).strip()]
+                if not texts:
+                    raise ValueError("no chunks")
+                if len(texts) > 500:
+                    raise ValueError("too many chunks")
+                parts = [
+                    sherpa_engine.synthesize(
+                        str(data.get("model_id") or ""), t,
+                        sid=data.get("sid") or 0, speed=data.get("speed") or 1.0)
+                    for t in texts
+                ]
+                self._send(200, sherpa_engine.concat_wav_bytes(parts), "audio/wav")
+            elif path == "/api/transcribe":
+                if sherpa_engine is None:
+                    self._send_json(503, {"error": "sherpa_engine module failed to load"})
+                    return
+                data = self._read_json(MAX_AUDIO_BODY_BYTES)
+                raw = base64.b64decode(str(data.get("audio_b64") or ""), validate=False)
+                if not raw:
+                    raise ValueError("empty audio")
+                samples, rate = sherpa_engine.decode_audio_file(
+                    raw, str(data.get("filename") or "audio.wav"))
+                text = sherpa_engine.transcribe_samples(
+                    str(data.get("model_id") or ""), samples, rate,
+                    language=str(data.get("language") or ""))
+                self._send_json(200, {"text": text, "model_id": data.get("model_id")})
+            elif path == "/api/stt-session/start":
+                if sherpa_engine is None:
+                    self._send_json(503, {"error": "sherpa_engine module failed to load"})
+                    return
+                data = self._read_json()
+                session = sherpa_engine.SttSession(
+                    str(data.get("model_id") or ""), language=str(data.get("language") or ""))
+                session_id = uuid.uuid4().hex
+                with _STT_SESSIONS_LOCK:
+                    _STT_SESSIONS[session_id] = session
+                self._send_json(200, {"session_id": session_id})
+            elif path == "/api/stt-session/chunk":
+                if sherpa_engine is None:
+                    self._send_json(503, {"error": "sherpa_engine module failed to load"})
+                    return
+                data = self._read_json()
+                with _STT_SESSIONS_LOCK:
+                    session = _STT_SESSIONS.get(str(data.get("session_id") or ""))
+                if session is None:
+                    self._send_json(404, {"error": "unknown session"})
+                    return
+                pcm = base64.b64decode(str(data.get("pcm_b64") or ""), validate=False)
+                text, endpoint = session.feed(pcm)
+                self._send_json(200, {"text": text, "endpoint": endpoint})
+            elif path == "/api/stt-session/stop":
+                if sherpa_engine is None:
+                    self._send_json(503, {"error": "sherpa_engine module failed to load"})
+                    return
+                data = self._read_json()
+                with _STT_SESSIONS_LOCK:
+                    session = _STT_SESSIONS.pop(str(data.get("session_id") or ""), None)
+                if session is None:
+                    self._send_json(404, {"error": "unknown session"})
+                    return
+                self._send_json(200, {"text": session.finish()})
+            elif path == "/api/parse":
                 data = self._read_json()
                 filename = str(data.get("filename") or "document.txt")
                 raw = base64.b64decode(str(data.get("content_b64") or ""), validate=False)
@@ -306,6 +423,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(404, {"error": "not found"})
         except ValueError as exc:
             self._send_json(400, {"error": str(exc)})
+        except RuntimeError as exc:  # engine not installed / model missing
+            self._send_json(503, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001 - prototype: report, don't crash
             self._send_json(500, {"error": str(exc)})
 

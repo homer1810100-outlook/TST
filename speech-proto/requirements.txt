@@ -1,0 +1,6 @@
+# Speech prototype server dependencies.
+# sherpa-onnx is optional at runtime (server falls back to browser engines),
+# but without it there is no local TTS/STT. imageio-ffmpeg provides a static
+# ffmpeg binary for decoding uploaded audio files on any platform.
+sherpa-onnx
+imageio-ffmpeg

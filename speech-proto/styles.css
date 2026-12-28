@@ -80,6 +80,35 @@ select {
 }
 input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 38px; }
 
+/* ---------- engine & models ---------- */
+.engine-row, .stt-engine-row { margin-bottom: 10px; }
+.field input[type="number"] {
+  background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 10px; min-height: 38px; width: 100%; color: var(--text); font: inherit;
+}
+.models-details {
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+  background: #131922; margin-bottom: 12px;
+}
+.models-details summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.model-pack {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  border-top: 1px solid var(--line); padding: 9px 2px; font-size: 13px;
+}
+.model-pack .pack-meta { color: var(--muted); font-size: 12px; }
+.model-pack .pack-desc { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.model-pack .badge-installed { color: #bff0d6; font-size: 12px; border: 1px solid #24503c; background: #12261d; padding: 3px 9px; border-radius: 999px; }
+.model-pack progress { flex: 1; min-width: 140px; accent-color: var(--accent); height: 10px; }
+.model-group-title { margin: 12px 0 2px; font-size: 13px; color: var(--text); }
+#sherpa-audio { width: 100%; margin-top: 12px; border-radius: 10px; }
+.audio-file-box {
+  margin-top: 14px; border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px; background: #131922;
+}
+.audio-file-box b { display: block; }
+.audio-file-box input[type="file"] { color: var(--muted); font-size: 13px; max-width: 100%; }
+select:disabled, input:disabled { opacity: .45; }
+
 /* ---------- buttons ---------- */
 .btn {
   background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
