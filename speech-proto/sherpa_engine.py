@@ -387,10 +387,22 @@ def _find_espeak_data_dir(base: Path, prefer_in=None):
 
         def _score(p):
             # Prefer full Piper-pack data (all espeak voices) over trimmed
-            # ones (e.g. Kokoro ships a reduced espeak-ng-data).
-            pack_name = p.parts[-3] if len(p.parts) >= 3 else ""
-            piperish = any(m in pack_name for m in ("piper", "vits", "tts-"))
-            return (0 if piperish else 1, len(p.parts), str(p))
+            # ones (e.g. Kokoro ships a reduced espeak-ng-data). Judge by
+            # the whole path: a pack id like "tts-kokoro-..." must not win
+            # just for containing "tts-", and the nested
+            # "vits-piper-..." folder inside a pack is the strong signal.
+            joined = "/".join(str(part).lower() for part in p.parts)
+            if "kokoro" in joined:
+                rank = 100
+            elif "piper" in joined or "vits" in joined:
+                rank = 0
+            elif "dmitri" in joined or "irina" in joined or "tts-ru" in joined:
+                rank = 1
+            elif "tts" in joined:
+                rank = 2
+            else:
+                rank = 3
+            return (rank, len(p.parts), str(p))
 
         return min(hits, key=_score)
     try:
@@ -468,16 +480,105 @@ def _encode_varint(value: int) -> bytes:
             return bytes(out)
 
 
-def _read_metadata_props(data: bytes):
-    """Parse ModelProto.metadata_props (field 14) from raw protobuf bytes.
-    Pure wire-format walk — no onnx library needed, nothing is rewritten."""
+def _parse_string_string_entry(chunk: bytes):
+    """Strictly parse a StringStringEntryProto chunk {key=1, value=2}.
+    Returns (key, value) or (None, None) if the chunk does not tile
+    exactly as a well-formed entry."""
+    key = value = ""
+    inner = 0
+    while inner < len(chunk):
+        try:
+            itag, inner = _read_varint(chunk, inner)
+        except ValueError:
+            return None, None
+        ifield, iwire = itag >> 3, itag & 7
+        if iwire != 2 or ifield not in (1, 2):
+            return None, None
+        try:
+            ilen, inner = _read_varint(chunk, inner)
+        except ValueError:
+            return None, None
+        if inner + ilen > len(chunk):
+            return None, None
+        text = chunk[inner:inner + ilen].decode("utf-8", errors="replace")
+        inner += ilen
+        if ifield == 1:
+            key = text
+        else:
+            value = text
+    if inner != len(chunk) or not key:
+        return None, None
+    return key, value
+
+
+def _scan_model_fields(data: bytes):
+    """Walk the top-level fields of a ModelProto.
+
+    Returns (segments, props): segments is a list of
+    (field, start, end, key, value) byte spans tiling the whole message
+    (key/value set only for strictly parsed field-14 metadata entries),
+    props is the metadata dict with last-entry-wins semantics (the same
+    way ONNX Runtime builds its custom metadata map). Raises ValueError
+    if the message does not tile cleanly.
+    """
+    segments = []
     props = {}
     pos = 0
-    while pos < len(data):
+    size = len(data)
+    while pos < size:
+        start = pos
         tag, pos = _read_varint(data, pos)
         field, wire = tag >> 3, tag & 7
         if wire == 0:
             _v, pos = _read_varint(data, pos)
+            segments.append((field, start, pos, None, None))
+            continue
+        if wire == 1:
+            pos += 8
+            if pos > size:
+                raise ValueError("fixed64 field overruns model")
+            segments.append((field, start, pos, None, None))
+            continue
+        if wire == 5:
+            pos += 4
+            if pos > size:
+                raise ValueError("fixed32 field overruns model")
+            segments.append((field, start, pos, None, None))
+            continue
+        if wire != 2:
+            raise ValueError(f"unsupported wire type {wire}")
+        length, pos = _read_varint(data, pos)
+        end = pos + length
+        if end > size:
+            raise ValueError("length-delimited field overruns model")
+        key = value = None
+        if field == 14:
+            key, value = _parse_string_string_entry(data[pos:end])
+        segments.append((field, start, end, key, value))
+        if key:
+            props[key] = value or ""
+        pos = end
+    if pos != size:
+        raise ValueError("trailing bytes after last field")
+    return segments, props
+
+
+def _read_metadata_props(data: bytes):
+    """Lenient parse of ModelProto.metadata_props (field 14) from raw
+    protobuf bytes. Pure wire-format walk — no onnx library needed."""
+    props = {}
+    pos = 0
+    while pos < len(data):
+        try:
+            tag, pos = _read_varint(data, pos)
+        except ValueError:
+            break
+        field, wire = tag >> 3, tag & 7
+        if wire == 0:
+            try:
+                _v, pos = _read_varint(data, pos)
+            except ValueError:
+                break
             continue
         if wire == 1:
             pos += 8
@@ -487,57 +588,105 @@ def _read_metadata_props(data: bytes):
             continue
         if wire != 2:
             break
-        length, pos = _read_varint(data, pos)
+        try:
+            length, pos = _read_varint(data, pos)
+        except ValueError:
+            break
         chunk = data[pos:pos + length]
         pos += length
         if field != 14:
             continue
-        # StringStringEntryProto { string key = 1; string value = 2; }
-        key = value = ""
-        inner = 0
-        while inner < len(chunk):
-            itag, inner = _read_varint(chunk, inner)
-            ifield, iwire = itag >> 3, itag & 7
-            if iwire != 2:
-                break
-            ilen, inner = _read_varint(chunk, inner)
-            text = chunk[inner:inner + ilen].decode("utf-8", errors="replace")
-            inner += ilen
-            if ifield == 1:
-                key = text
-            elif ifield == 2:
-                value = text
+        key, value = _parse_string_string_entry(chunk)
         if key:
-            props[key] = value
+            props[key] = value or ""
     return props
 
 
+def _encode_metadata_entry(key: str, value: str) -> bytes:
+    entry = b""
+    for sub_field, text in ((1, key), (2, value)):
+        raw = text.encode("utf-8")
+        entry += _encode_varint((sub_field << 3) | 2) + _encode_varint(len(raw)) + raw
+    return _encode_varint((14 << 3) | 2) + _encode_varint(len(entry)) + entry
+
+
 def _append_metadata_props(data: bytes, additions) -> bytes:
-    """Append missing metadata_props entries. Repeated fields may appear
-    anywhere in a protobuf message, so appending at EOF is valid and
-    leaves the graph/IR/opset bytes completely untouched."""
+    """Append metadata_props entries. Repeated fields may appear anywhere
+    in a protobuf message, so appending at EOF is valid and leaves the
+    graph/IR/opset bytes completely untouched."""
     out = bytearray(data)
     for key, value in additions.items():
-        if not value:
-            continue
-        entry = b""
-        for sub_field, text in ((1, key), (2, value)):
-            raw = text.encode("utf-8")
-            entry += _encode_varint((sub_field << 3) | 2) + _encode_varint(len(raw)) + raw
-        out += _encode_varint((14 << 3) | 2) + _encode_varint(len(entry)) + entry
+        if value:
+            out += _encode_metadata_entry(key, value)
     return bytes(out)
 
 
+def _wanted_vits_metadata(piper_cfg, existing):
+    """Metadata sherpa needs, taken from a Piper .onnx.json config.
+
+    Real Piper configs nest the values: sample_rate lives under
+    "audio" ({"audio": {"sample_rate": 22050, ...}}) and the espeak
+    voice under "espeak" ({"espeak": {"voice": "ru"}}) — reading only a
+    top-level "sample_rate" (which real configs do not have) silently
+    produced an empty value and sherpa died with
+    "'sample_rate' does not exist in the metadata". Flat keys are still
+    accepted for older/other configs.
+    """
+    def _int_str(value):
+        try:
+            return str(int(value))
+        except (TypeError, ValueError):
+            try:
+                return str(int(float(value)))
+            except (TypeError, ValueError):
+                return str(value).strip()
+
+    audio = piper_cfg.get("audio") if isinstance(piper_cfg.get("audio"), dict) else {}
+    espeak = piper_cfg.get("espeak") if isinstance(piper_cfg.get("espeak"), dict) else {}
+
+    sample_rate = piper_cfg.get("sample_rate") or audio.get("sample_rate")
+    voice_cfg = str(espeak.get("voice") or "").strip()
+
+    language_raw = piper_cfg.get("language") or ""
+    if isinstance(language_raw, dict):
+        language = str(language_raw.get("code") or language_raw.get("family") or "")
+    else:
+        language = str(language_raw)
+    if not language and voice_cfg:
+        language = voice_cfg.replace("_", "-").split("-")[0]
+
+    speakers = (piper_cfg.get("speakers") or piper_cfg.get("speaker_id_map") or {})
+    wanted = {}
+    if sample_rate:
+        wanted["sample_rate"] = _int_str(sample_rate)
+    wanted["n_speakers"] = _int_str(
+        piper_cfg.get("num_speakers") or len(speakers) or 1)
+    if language:
+        wanted["language"] = language
+    wanted["comment"] = "piper"
+    if voice_cfg:
+        # espeak voice for phonemization comes from this metadata key.
+        wanted["voice"] = voice_cfg
+    elif not existing.get("voice") and language:
+        wanted["voice"] = language.replace("_", "-").lower()
+    return wanted
+
+
 def _ensure_sherpa_vits_metadata(model: Path):
-    """Raw Hugging Face Piper .onnx files lack the custom metadata keys
-    sherpa-onnx requires at load (sample_rate, n_speakers, language,
-    comment containing 'piper') — missing keys make sherpa exit the
-    process. Catalog sherpa archives have these injected by their
-    converter; for hand-dropped voices, write a patched sibling copy
-    (`<name>.sherpa.onnx`) with the missing keys taken from the Piper
-    .onnx.json config. The original file is left untouched, and the
-    graph itself is never re-serialized (metadata entries are appended
-    to the protobuf stream), so IR/opset versions stay as shipped.
+    """Raw Hugging Face Piper .onnx files lack (or carry broken/empty
+    values for) the custom metadata keys sherpa-onnx requires at load
+    (sample_rate, n_speakers, language, comment containing 'piper',
+    plus 'voice' selecting the espeak-ng voice) — missing keys make
+    sherpa exit the process. Catalog sherpa archives have these
+    injected by their converter; for hand-dropped voices, write a
+    patched sibling copy (`<name>.sherpa.onnx`) carrying the values
+    from the Piper .onnx.json config.
+
+    The graph itself is never re-serialized: existing entries for the
+    wanted keys are dropped at the protobuf-field level and the correct
+    entries are appended, so IR/opset/graph bytes stay as shipped and
+    stale/empty/duplicate entries in the original cannot shadow the
+    values sherpa needs. The original file is left untouched.
     Returns the path sherpa should load (patched copy or original).
     """
     patched = model.with_name(model.stem + ".sherpa.onnx")
@@ -549,29 +698,52 @@ def _ensure_sherpa_vits_metadata(model: Path):
 
         piper_cfg = _json.loads(config_path.read_text(encoding="utf-8"))
         raw = model.read_bytes()
-        existing = _read_metadata_props(raw)
     except Exception:  # noqa: BLE001 - let sherpa report the real problem
         return model
 
-    language = piper_cfg.get("language") or ""
-    if isinstance(language, dict):
-        language = language.get("code") or ""
-    speakers = piper_cfg.get("speakers") or {}
-    wanted = {
-        "sample_rate": str(piper_cfg.get("sample_rate") or ""),
-        "n_speakers": str(piper_cfg.get("num_speakers") or len(speakers) or 1),
-        "language": str(language),
-        "comment": "piper",
-    }
-    missing = {k: v for k, v in wanted.items() if v and not existing.get(k)}
-    if not missing:
-        return patched if patched.is_file() else model
     try:
-        patched.write_bytes(_append_metadata_props(raw, missing))
+        segments, existing = _scan_model_fields(raw)
+    except Exception:  # noqa: BLE001 - fall back to append-only patching
+        segments, existing = None, _read_metadata_props(raw)
+
+    wanted = _wanted_vits_metadata(piper_cfg, existing)
+    relevant = {k: existing[k] for k in
+                ("sample_rate", "n_speakers", "language", "comment", "voice")
+                if k in existing}
+    print(f"[sherpa] VITS metadata for {model.name}: "
+          f"existing={relevant} wanted={wanted}", flush=True)
+    if "sample_rate" not in wanted and not existing.get("sample_rate"):
+        print(f"[sherpa] WARNING: no sample_rate found in {config_path.name} "
+              f"(top-level keys: {sorted(piper_cfg)}); sherpa will fail to "
+              "load this voice", flush=True)
+        return model
+
+    # Reuse an up-to-date patched copy instead of rewriting 60+ MB.
+    try:
+        if (patched.is_file()
+                and patched.stat().st_mtime >= model.stat().st_mtime):
+            _segs, patched_props = _scan_model_fields(patched.read_bytes())
+            if all(patched_props.get(k) == v for k, v in wanted.items()):
+                return patched
+    except Exception:  # noqa: BLE001 - regenerate below
+        pass
+
+    try:
+        if segments is not None:
+            kept = b"".join(
+                raw[start:end]
+                for _field, start, end, key, _value in segments
+                if key not in wanted
+            )
+            out = kept + b"".join(
+                _encode_metadata_entry(k, v) for k, v in wanted.items())
+        else:
+            out = _append_metadata_props(raw, wanted)
+        patched.write_bytes(out)
     except OSError:
         return model
     print(f"[sherpa] patched VITS metadata for {model.name} -> {patched.name} "
-          f"(added: {', '.join(missing)})", flush=True)
+          f"(wrote: {', '.join(wanted)})", flush=True)
     return patched
 
 
