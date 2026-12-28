@@ -435,11 +435,71 @@ def _generate_tokens_from_piper_json(model: Path):
     return out
 
 
+def _ensure_sherpa_vits_metadata(model: Path):
+    """Raw Hugging Face Piper .onnx files lack the custom metadata keys
+    sherpa-onnx requires at load (sample_rate, n_speakers, language,
+    comment containing 'piper') — missing keys make sherpa exit the
+    process. Catalog sherpa archives have these injected by their
+    converter; for hand-dropped voices, write a patched sibling copy
+    (`<name>.sherpa.onnx`) with the missing keys taken from the Piper
+    .onnx.json config. The original file is left untouched.
+    Returns the path sherpa should load (patched copy or original).
+    """
+    patched = model.with_name(model.stem + ".sherpa.onnx")
+    if patched.is_file():
+        return patched
+    config_path = model.with_name(model.name + ".json")
+    if not config_path.is_file():
+        return model
+    try:
+        import json as _json
+
+        import onnx
+    except Exception:  # noqa: BLE001 - onnx wheel is in requirements
+        return model
+    try:
+        piper_cfg = _json.loads(config_path.read_text(encoding="utf-8"))
+        proto = onnx.load(str(model))
+        existing = {p.key: p.value for p in proto.metadata_props}
+    except Exception:  # noqa: BLE001 - let sherpa report the real problem
+        return model
+
+    language = piper_cfg.get("language") or ""
+    if isinstance(language, dict):
+        language = language.get("code") or ""
+    speakers = piper_cfg.get("speakers") or {}
+    additions = {
+        "sample_rate": str(piper_cfg.get("sample_rate") or ""),
+        "n_speakers": str(piper_cfg.get("num_speakers") or len(speakers) or 1),
+        "language": str(language),
+        "comment": "piper",
+    }
+    changed = False
+    for key, value in additions.items():
+        if key not in existing and value:
+            prop = proto.metadata_props.add()
+            prop.key = key
+            prop.value = value
+            changed = True
+    if not changed:
+        return model
+    try:
+        onnx.save(proto, str(patched))
+    except Exception:  # noqa: BLE001
+        return model
+    print(f"[sherpa] patched VITS metadata for {model.name} -> {patched.name} "
+          f"(added: {', '.join(k for k in additions if k not in existing)})", flush=True)
+    return patched
+
+
 def _tts_vits_paths(base: Path):
-    model = _find(base, ["*.onnx"])
+    patched = _find(base, ["*.sherpa.onnx"])
+    model = patched or _find(base, ["*.onnx"])
     tokens = _find(base, ["tokens.txt"])
     if tokens is None and model is not None:
         tokens = _generate_tokens_from_piper_json(model)
+    if model is not None and not model.name.endswith(".sherpa.onnx"):
+        model = _ensure_sherpa_vits_metadata(model)
     lexicon = _find(base, ["lexicon*.txt"])
     espeak_dir = _find_espeak_data_dir(base, prefer_in=model.parent if model else None)
     return {

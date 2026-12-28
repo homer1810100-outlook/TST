@@ -60,6 +60,10 @@ python3 -m venv .venv
   и положите в новую папку, например `models/tts-ru-ruslan-medium/`.
   `tokens.txt` сервер сгенерирует сам из `phoneme_id_map`; espeak-данные
   возьмёт из любого каталогового Piper-пакета или из пакета piper-tts.
+  Сырым HF-файлам не хватает метаданных, которые sherpa требует при
+  загрузке (`sample_rate`, `n_speakers`, `language`, `comment`) — сервер
+  сам создаст рядом копию `<имя>.sherpa.onnx` с дописанными ключами
+  (оригинал не трогается). Для этого нужен пакет `onnx` из requirements.
 - **Архивы sherpa-onnx** (релизные `.tar.bz2` с GitHub): распакуйте в
   `models/<любое имя>/` — как это делает встроенный установщик.
 - **Whisper / ZIPformer / GigaAM**: тот же принцип — распакованная папка
