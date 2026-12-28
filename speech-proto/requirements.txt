@@ -9,3 +9,6 @@
 sherpa-onnx==1.13.8
 # Static ffmpeg binary for decoding uploaded audio files on any platform.
 imageio-ffmpeg
+# Provides a bundled espeak-ng-data fallback for hand-dropped Piper voices
+# (Hugging Face .onnx/.onnx.json packs have no espeak data of their own).
+piper-tts

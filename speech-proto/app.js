@@ -490,7 +490,7 @@ function renderModelsList(installs) {
       const st = (installs && installs[m.id]) || {};
       let right;
       if (m.installed) {
-        right = `<span class="badge-installed">установлен${m.loaded ? " · загружен в память" : ""}</span>`;
+        right = `<span class="badge-installed">${m.custom ? "свой пакет · установлен" : "установлен"}${m.loaded ? " · загружен в память" : ""}</span>`;
       } else if (st.status === "downloading" || st.status === "extracting") {
         const pct = st.total ? Math.round((st.received || 0) / st.total * 100) : 0;
         right = `<progress value="${pct}" max="100"></progress><span class="pack-meta">${st.status === "extracting" ? "распаковка…" : `скачивание ${pct}%`}</span>`;

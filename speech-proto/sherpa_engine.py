@@ -187,13 +187,69 @@ def pack_installed(pack) -> bool:
     return all(_find(base, [pat]) is not None for pat in _expected_files(pack))
 
 
+def _infer_kind(base: Path):
+    """Classify a manually dropped model folder by the files inside it."""
+    if _find(base, ["*encoder*.onnx"]) and _find(base, ["*decoder*.onnx"]):
+        if _find(base, ["*joiner*.onnx"]):
+            if "stream" in base.name.lower():
+                return "stt-streaming-transducer"
+            return "stt-offline-transducer"
+        return "stt-offline-whisper"
+    if _find(base, ["voices.bin"]) and _find(base, ["*.onnx"]):
+        return "tts-kokoro"
+    if _find(base, ["*.onnx"]) and (_find(base, ["tokens.txt"]) or _find(base, ["*.onnx.json"])):
+        return "tts-vits"
+    return None
+
+
+def _dir_size_mb(base: Path):
+    total = 0
+    for root, _dirs, files in os.walk(base):
+        for name in files:
+            try:
+                total += os.path.getsize(os.path.join(root, name))
+            except OSError:
+                pass
+    return round(total / 1048576, 1)
+
+
+def discover_custom_packs():
+    """User-dropped packs in models/ that are not part of the catalog.
+
+    Anything a user puts into models/<folder>/ with a recognizable layout
+    (extracted sherpa tarball, or a Hugging Face Piper voice .onnx +
+    .onnx.json) shows up as an installable-by-hand pack in the UI.
+    """
+    out = []
+    if not MODELS_DIR.is_dir():
+        return out
+    for child in sorted(MODELS_DIR.iterdir()):
+        if not child.is_dir() or child.name in CATALOG_BY_ID or child.name.startswith("."):
+            continue
+        kind = _infer_kind(child)
+        if not kind:
+            continue
+        out.append({
+            "id": child.name, "kind": kind,
+            "label": f"Свой пакет: {child.name}",
+            "lang": "custom", "size_mb": _dir_size_mb(child),
+            "desc": f"Вручную положенная модель (models/{child.name}/). "
+                    "tokens.txt при отсутствии генерируется из .onnx.json; "
+                    "espeak-ng-data берётся из соседнего Piper-пакета или piper-tts.",
+            "custom": True, "installed": True, "loaded": child.name in _ENGINES,
+        })
+    return out
+
+
 def catalog_status():
     out = []
     for pack in CATALOG:
         item = {k: pack[k] for k in ("id", "kind", "label", "lang", "size_mb", "desc")}
+        item["custom"] = False
         item["installed"] = pack_installed(pack)
         item["loaded"] = pack["id"] in _ENGINES
         out.append(item)
+    out.extend(discover_custom_packs())
     return out
 
 
@@ -296,6 +352,8 @@ def _require_engine(pack):
         raise RuntimeError(
             f"sherpa-onnx is not installed ({SHERPA_IMPORT_ERROR}). "
             "Install it with: pip install sherpa-onnx")
+    if pack.get("custom"):
+        return  # discovery already validated the layout
     if not pack_installed(pack):
         raise RuntimeError(f"language pack '{pack['id']}' is not installed")
 
@@ -308,26 +366,80 @@ def _sherpa_major():
 
 
 def _find_espeak_data_dir(base: Path, prefer_in=None):
-    """Locate the espeak-ng-data directory inside an extracted pack.
+    """Locate the espeak-ng-data directory for a pack.
 
     sherpa-onnx 1.x expects `data_dir` to point *directly* at the
     espeak-ng-data folder itself (it validates data_dir/phontab etc.).
     Archive layouts vary (folder inside the model dir or at pack root),
-    so search recursively, preferring hits near the model file.
+    so search recursively, preferring hits near the model file. Hand-made
+    Piper voice folders (Hugging Face .onnx/.onnx.json) have no espeak
+    data of their own: fall back to any other installed pack under
+    models/, then to the espeak-ng-data bundled with the piper-tts wheel.
     """
     hits = [p for p in base.rglob("espeak-ng-data") if p.is_dir()]
-    if not hits:
+    if not hits and MODELS_DIR.is_dir():
+        hits = [p for p in MODELS_DIR.rglob("espeak-ng-data") if p.is_dir()]
+    if hits:
+        if prefer_in is not None:
+            near = [p for p in hits if prefer_in in p.parents or p.parent == prefer_in]
+            if near:
+                hits = near
+        return min(hits, key=lambda p: (len(p.parts), str(p)))
+    try:
+        import piper_tts
+
+        bundled = Path(piper_tts.__file__).resolve().parent / "espeak-ng-data"
+        if (bundled / "phontab").is_file():
+            return bundled
+    except Exception:  # noqa: BLE001 - piper-tts is an optional fallback
+        pass
+    return None
+
+
+def _generate_tokens_from_piper_json(model: Path):
+    """Hugging Face Piper voices ship .onnx + .onnx.json (phoneme_id_map)
+    but no tokens.txt. Generate the sherpa tokens.txt next to the model:
+    one `<symbol> <id>` line per single-codepoint symbol; the space symbol
+    is written as a bare id line (that is how sherpa's reader encodes it).
+    Multi-codepoint symbols are skipped — sherpa's reader rejects them.
+    Returns the tokens.txt path or None.
+    """
+    config_path = model.with_name(model.name + ".json")
+    if not config_path.is_file():
         return None
-    if prefer_in is not None:
-        near = [p for p in hits if prefer_in in p.parents or p.parent == prefer_in]
-        if near:
-            hits = near
-    return min(hits, key=lambda p: (len(p.parts), str(p)))
+    try:
+        import json as _json
+
+        data = _json.loads(config_path.read_text(encoding="utf-8"))
+        id_map = data.get("phoneme_id_map") or {}
+    except Exception:  # noqa: BLE001
+        return None
+    entries = []
+    for symbol, ids in id_map.items():
+        if not ids:
+            continue
+        token_id = int(ids[0])
+        if symbol == " ":
+            entries.append((token_id, f"{token_id}"))
+        elif len(symbol) == 1:
+            entries.append((token_id, f"{symbol} {token_id}"))
+        # multi-codepoint symbols: skipped (sherpa token reader is 1 char wide)
+    if not entries:
+        return None
+    entries.sort()
+    out = model.parent / "tokens.txt"
+    try:
+        out.write_text("\n".join(line for _id, line in entries) + "\n", encoding="utf-8")
+    except OSError:
+        return None
+    return out
 
 
 def _tts_vits_paths(base: Path):
     model = _find(base, ["*.onnx"])
     tokens = _find(base, ["tokens.txt"])
+    if tokens is None and model is not None:
+        tokens = _generate_tokens_from_piper_json(model)
     lexicon = _find(base, ["lexicon*.txt"])
     espeak_dir = _find_espeak_data_dir(base, prefer_in=model.parent if model else None)
     return {
@@ -438,6 +550,11 @@ def _cached_engine(pack, loader):
 
 def get_engine(pack_id, language=""):
     pack = CATALOG_BY_ID.get(pack_id)
+    if not pack:
+        for custom in discover_custom_packs():
+            if custom["id"] == pack_id:
+                pack = custom
+                break
     if not pack:
         raise ValueError("unknown pack")
     _require_engine(pack)
