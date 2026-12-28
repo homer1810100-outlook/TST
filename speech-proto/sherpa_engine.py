@@ -300,20 +300,69 @@ def _require_engine(pack):
         raise RuntimeError(f"language pack '{pack['id']}' is not installed")
 
 
+def _sherpa_major():
+    try:
+        return int(str(SHERPA_VERSION).split(".")[0])
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _find_espeak_data_dir(base: Path, prefer_in=None):
+    """Locate the espeak-ng-data directory inside an extracted pack.
+
+    sherpa-onnx 1.x expects `data_dir` to point *directly* at the
+    espeak-ng-data folder itself (it validates data_dir/phontab etc.).
+    Archive layouts vary (folder inside the model dir or at pack root),
+    so search recursively, preferring hits near the model file.
+    """
+    hits = [p for p in base.rglob("espeak-ng-data") if p.is_dir()]
+    if not hits:
+        return None
+    if prefer_in is not None:
+        near = [p for p in hits if prefer_in in p.parents or p.parent == prefer_in]
+        if near:
+            hits = near
+    return min(hits, key=lambda p: (len(p.parts), str(p)))
+
+
+def _tts_vits_paths(base: Path):
+    model = _find(base, ["*.onnx"])
+    tokens = _find(base, ["tokens.txt"])
+    lexicon = _find(base, ["lexicon*.txt"])
+    espeak_dir = _find_espeak_data_dir(base, prefer_in=model.parent if model else None)
+    return {
+        "model": model,
+        "tokens": tokens,
+        "lexicon": lexicon,
+        "data_dir": str(espeak_dir) if espeak_dir else "",
+    }
+
+
 def _load_tts(pack):
     base = pack_dir(pack["id"])
     if pack["kind"] == "tts-vits":
-        model = _find(base, ["*.onnx"])
-        tokens = _find(base, ["tokens.txt"]) or ""
-        lexicon = _find(base, ["lexicon*.txt"])
-        data_dir = str(model.parent) if (model.parent / "espeak-ng-data").is_dir() else ""
+        paths = _tts_vits_paths(base)
+        if _sherpa_major() >= 2 and not paths["lexicon"]:
+            # sherpa-onnx 2.x removed the espeak-ng frontend (data_dir is
+            # ignored there): Piper packs then need phoneme_codepoints from
+            # the caller or a lexicon. The 1.x line uses the espeak-ng-data
+            # shipped inside the piper archives, which is what we support.
+            raise RuntimeError(
+                "sherpa-onnx 2.x cannot use this Piper pack: it removed the "
+                "espeak-ng frontend, so there is no lexicon/phonemizer for "
+                "raw text. Downgrade the engine with: "
+                'pip install "sherpa-onnx==1.13.8" '
+                "(then restart the server; downloaded packs stay in place)")
+        print(f"[sherpa] TTS {pack['id']}: model={paths['model']} "
+              f"tokens={paths['tokens']} lexicon={paths['lexicon'] or '-'} "
+              f"data_dir={paths['data_dir'] or '-'}", flush=True)
         cfg = sherpa_onnx.OfflineTtsConfig(
             model=sherpa_onnx.OfflineTtsModelConfig(
                 vits=sherpa_onnx.OfflineTtsVitsModelConfig(
-                    model=str(model),
-                    lexicon=str(lexicon) if lexicon else "",
-                    tokens=str(tokens),
-                    data_dir=data_dir,
+                    model=str(paths["model"]),
+                    lexicon=str(paths["lexicon"]) if paths["lexicon"] else "",
+                    tokens=str(paths["tokens"] or ""),
+                    data_dir=paths["data_dir"],
                 ),
                 num_threads=2, provider="cpu", debug=False,
             ),
@@ -324,6 +373,7 @@ def _load_tts(pack):
         voices = _find(base, ["voices.bin"])
         tokens = _find(base, ["tokens.txt"]) or ""
         lexicons = sorted(base.rglob("lexicon*.txt"))
+        espeak_dir = _find_espeak_data_dir(base, prefer_in=model.parent if model else None)
         cfg = sherpa_onnx.OfflineTtsConfig(
             model=sherpa_onnx.OfflineTtsModelConfig(
                 kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(
@@ -331,6 +381,7 @@ def _load_tts(pack):
                     voices=str(voices),
                     tokens=str(tokens),
                     lexicon=",".join(str(p) for p in lexicons),
+                    data_dir=str(espeak_dir) if espeak_dir else "",
                 ),
                 num_threads=2, provider="cpu", debug=False,
             ),
@@ -548,10 +599,18 @@ class SttSession:
 
 
 def engine_status():
+    warning = ""
+    if SHERPA_AVAILABLE and _sherpa_major() >= 2:
+        warning = (
+            "sherpa-onnx 2.x установлен: в нём удалён espeak-фронтенд, поэтому "
+            "Piper-пакетам без лексикона нужен движок 1.13.x. Выполните "
+            'pip install "sherpa-onnx==1.13.8" и перезапустите сервер '
+            "(скачанные пакеты на месте, заново скачивать не надо).")
     return {
         "sherpa_available": SHERPA_AVAILABLE,
         "sherpa_version": SHERPA_VERSION,
         "sherpa_import_error": SHERPA_IMPORT_ERROR,
+        "sherpa_warning": warning,
         "ffmpeg_available": ffmpeg_exe() is not None,
         "models": catalog_status(),
         "installs": install_status(),

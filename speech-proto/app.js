@@ -553,7 +553,8 @@ async function refreshEngineState() {
       els.engineNote.textContent =
         `Движок sherpa-onnx ${data.sherpa_version} работает на сервере. Установлено пакетов: ${installedCount} из ${sherpaModels.length}. ` +
         `ffmpeg: ${data.ffmpeg_available ? "доступен" : "нет (нужен для расшифровки аудиофайлов; pip install imageio-ffmpeg)"}. ` +
-        `Пакеты скачиваются сервером с GitHub-релизов k2-fsa в models/ — на этой машине.`;
+        `Пакеты скачиваются сервером с GitHub-релизов k2-fsa в models/ — на этой машине.` +
+        (data.sherpa_warning ? ` ⚠ ${data.sherpa_warning}` : "");
     } else {
       els.pillEngine.textContent = "sherpa: не установлен";
       els.pillEngine.className = "pill bad";
