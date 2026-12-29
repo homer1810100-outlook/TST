@@ -1,0 +1,14 @@
+# Speech prototype server dependencies.
+# sherpa-onnx is optional at runtime (server falls back to browser engines),
+# but without it there is no local TTS/STT.
+#
+# IMPORTANT: pin the 1.13.x line. sherpa-onnx 2.x removed the espeak-ng
+# frontend (VITS `data_dir` is deprecated/ignored there), so the Piper
+# packs from the k2-fsa releases — which ship espeak-ng-data — cannot
+# phonemize raw text on 2.x without a lexicon/phoneme_codepoints input.
+sherpa-onnx==1.13.8
+# Static ffmpeg binary for decoding uploaded audio files on any platform.
+imageio-ffmpeg
+# Provides a bundled espeak-ng-data fallback for hand-dropped Piper voices
+# (Hugging Face .onnx/.onnx.json packs have no espeak data of their own).
+piper-tts

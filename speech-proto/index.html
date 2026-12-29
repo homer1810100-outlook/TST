@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speech — озвучка и распознавание (прототип агента)</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">🔊</div>
+    <div>
+      <h1>Speech</h1>
+      <p>Озвучка текстов · выделенного · голос в текст — прототип без Rust-оболочки</p>
+    </div>
+  </div>
+  <div class="status-pills">
+    <span class="pill" id="pill-tts">TTS: …</span>
+    <span class="pill" id="pill-stt">STT: …</span>
+    <span class="pill" id="pill-engine">sherpa: …</span>
+    <span class="pill mono" id="pill-health">server: …</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ======================= LEFT: TEXT + TTS ======================= -->
+  <section class="card">
+    <div class="card-head">
+      <h2>1–2 · Текст → речь</h2>
+      <span class="hint" id="doc-stats">нет текста</span>
+    </div>
+
+    <div class="row wrap engine-row">
+      <label class="field grow">
+        <span>Движок озвучки</span>
+        <select id="tts-engine">
+          <option value="browser">Браузерные голоса (быстро, качество системы)</option>
+          <option value="sherpa">Sherpa-ONNX · Piper/Kokoro (локальная модель)</option>
+        </select>
+      </label>
+      <label class="field grow2">
+        <span>Установленная модель TTS</span>
+        <select id="tts-model"><option value="">сначала установите языковой пакет ниже</option></select>
+      </label>
+      <label class="field narrow">
+        <span>Speaker ID (Kokoro)</span>
+        <input type="number" id="tts-sid" min="0" value="0">
+      </label>
+    </div>
+    <details class="models-details">
+      <summary>Языковые пакеты sherpa-onnx — установить на эту машину</summary>
+      <p class="note" id="engine-note">Проверяю движок на сервере…</p>
+      <div id="models-list"><p class="note">Загружаю каталог…</p></div>
+    </details>
+
+    <div class="row wrap">
+      <label class="field grow">
+        <span>Языковой пакет (ставит пользователь)</span>
+        <select id="lang-select"></select>
+      </label>
+      <label class="field grow2">
+        <span>Голос системы</span>
+        <select id="voice-select"><option value="">Загружаю голоса…</option></select>
+      </label>
+      <label class="field narrow">
+        <span>Скорость · <b id="rate-value">1.0×</b></span>
+        <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1">
+      </label>
+    </div>
+    <p class="note" id="voice-note"></p>
+
+    <div class="dropzone" id="dropzone" tabindex="0">
+      <input type="file" id="file-input" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden>
+      <div class="dz-icon">📄</div>
+      <div>
+        <b id="file-title">Перетащите сюда .txt или .md</b>
+        <span class="dz-sub">или нажмите, чтобы выбрать файл на машине — текст нарежет сервер</span>
+      </div>
+      <button type="button" class="btn ghost" id="btn-sample">Пример текста</button>
+    </div>
+
+    <textarea id="doc" spellcheck="false"
+      placeholder="Вставьте или наберите текст сюда. Выделите фрагмент — кнопка «Озвучить выделенное» прочитает только его."></textarea>
+
+    <div class="selection-bar">
+      <span id="selection-info">Выделение: нет</span>
+      <span class="spacer"></span>
+      <button class="btn" id="btn-speak-selection" disabled>🔊 Озвучить выделенное</button>
+    </div>
+
+    <div class="transport" role="group" aria-label="Управление озвучкой">
+      <button class="btn primary big" id="btn-play-all">▶ Озвучить всё</button>
+      <button class="btn big" id="btn-play-from-cursor">▶ С курсора</button>
+      <button class="btn big icon" id="btn-prev" title="Предыдущий фрагмент">⏮</button>
+      <button class="btn big" id="btn-pause" disabled>⏸ Пауза</button>
+      <button class="btn big icon" id="btn-next" title="Следующий фрагмент">⏭</button>
+      <button class="btn big danger-ghost" id="btn-stop" disabled>⏹ Стоп</button>
+      <span class="spacer"></span>
+      <span class="hint" id="play-state">готово</span>
+    </div>
+    <div class="progress"><div id="progress-bar"></div></div>
+    <audio id="sherpa-audio" controls hidden></audio>
+
+    <div class="row wrap small-actions">
+      <button class="btn ghost" id="btn-rechunk">✂ Нарезать текст заново</button>
+      <button class="btn ghost" id="btn-copy-doc">Копировать текст</button>
+      <button class="btn ghost" id="btn-download-doc">Скачать .txt</button>
+      <button class="btn ghost" id="btn-render-wav" disabled>Скачать озвучку .wav (sherpa)</button>
+      <button class="btn ghost danger-ghost" id="btn-clear-doc">Очистить</button>
+    </div>
+
+    <h3 class="subhead">Фрагменты нарезки <span class="hint">— клик начинает озвучку с него</span></h3>
+    <ol class="chunks" id="chunks"><li class="empty">Загрузите файл или нажмите «Пример текста».</li></ol>
+  </section>
+
+  <!-- ======================= RIGHT: STT ======================= -->
+  <section class="card">
+    <div class="card-head">
+      <h2>3 · Голос → текст (реально)</h2>
+      <span class="hint mono" id="rec-timer">00:00</span>
+    </div>
+
+    <div class="mic-box">
+      <button class="mic-btn" id="btn-mic" aria-label="Начать распознавание">
+        <span class="mic-icon">🎙</span>
+      </button>
+      <div>
+        <b id="mic-state">Микрофон выключен</b>
+        <p class="note" id="stt-support-note">Проверяю поддержку…</p>
+        <p class="note mono" id="mic-diag"></p>
+        <p class="note warn-text" id="iframe-warning" hidden>
+          ⚠ Превью Arena вложено в iframe без делегирования микрофона, а саму
+          страницу платформа не даёт открыть вне чата («Preview Unavailable») —
+          поэтому голос → текст здесь не проверить. Озвучка слева работает.
+          Чтобы проверить микрофон, запустите этот же сервер у себя на машине:
+        </p>
+        <div id="direct-link-box" hidden>
+          <div class="row direct-row">
+            <input type="text" id="direct-url" class="mono" readonly
+              title="Команда запуска того же сервера на вашей машине">
+            <button type="button" class="btn ghost" id="btn-copy-url">Копировать команду</button>
+          </div>
+          <p class="note">
+            Затем в Chrome/Edge откройте <span class="mono">http://localhost:8088</span>
+            и разрешите микрофон этому сайту — localhost является защищённым
+            контекстом, запрос разрешения появится как у обычного сайта.
+          </p>
+          <p class="note" id="open-tab-result"></p>
+        </div>
+      </div>
+    </div>
+    <label class="checkline"><input type="checkbox" id="auto-restart" checked> Не прерывать при паузах (continuous)</label>
+    <label class="checkline"><input type="checkbox" id="append-to-doc"> Сразу дописывать распознанное в документ слева</label>
+
+    <div class="row wrap stt-engine-row">
+      <label class="field grow">
+        <span>Движок распознавания</span>
+        <select id="stt-engine">
+          <option value="browser">Браузер (Chrome SpeechRecognition)</option>
+          <option value="sherpa">Sherpa-ONNX · серверная модель</option>
+        </select>
+      </label>
+      <label class="field grow2">
+        <span>Установленная модель STT</span>
+        <select id="stt-model"><option value="">сначала установите языковой пакет слева</option></select>
+      </label>
+    </div>
+    <p class="note" id="stt-engine-note"></p>
+
+    <div class="audio-file-box">
+      <b>Расшифровать аудиофайл</b>
+      <span class="dz-sub">mp3 / wav / webm / m4a с телефона или рекордера — сервер (sherpa) превратит в текст</span>
+      <div class="row wrap small-actions">
+        <input type="file" id="audio-file" accept="audio/*,.wav,.mp3,.ogg,.webm,.m4a,.opus,.flac">
+        <button class="btn" id="btn-transcribe-file" disabled>Расшифровать</button>
+      </div>
+      <p class="note" id="transcribe-note"></p>
+    </div>
+
+    <h3 class="subhead">Живой результат</h3>
+    <div class="transcript" id="transcript" contenteditable="false">
+      <span class="empty-inline">Нажмите 🎙 и говорите — финальные фразы появятся здесь, промежуточные подсвечены.</span>
+    </div>
+
+    <div class="row wrap small-actions">
+      <button class="btn ghost" id="btn-transcript-to-doc" disabled>➡ В документ</button>
+      <button class="btn ghost" id="btn-copy-transcript" disabled>Копировать</button>
+      <button class="btn ghost" id="btn-download-txt" disabled>Скачать .txt</button>
+      <button class="btn ghost" id="btn-download-srt" disabled>Скачать .srt</button>
+      <button class="btn ghost danger-ghost" id="btn-clear-transcript" disabled>Очистить</button>
+    </div>
+
+    <h3 class="subhead">Сегменты</h3>
+    <ol class="segments" id="segments"><li class="empty">Пока нет сегментов.</li></ol>
+
+    <div class="about">
+      <b>Как это ляжет в агента</b>
+      <p>Этот экран — прототип на сервере превью: файл режет сервер, речь синтезирует и
+      распознаёт браузер. В десктопном агенте те же три кнопки будут ходить в локальный
+      движок с языковыми пакетами пользователя (модели в <span class="mono">data_dir</span>),
+      а здесь интерфейс и поток данных проверяются без Rust-оболочки.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span class="mono" id="status-line">готово</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
